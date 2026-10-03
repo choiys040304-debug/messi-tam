@@ -1,0 +1,56 @@
+import { Analytics } from '@vercel/analytics/next'
+import type { Metadata, Viewport } from 'next'
+import { Noto_Sans_KR } from 'next/font/google'
+import { Toaster } from 'sonner'
+import './globals.css'
+
+const notoSansKr = Noto_Sans_KR({
+  subsets: ['latin'],
+  weight: ['400', '500', '700', '800'],
+  variable: '--font-noto-sans-kr',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: '메시지 탐정 — 이 메시지, 대체 무슨 뜻일까?',
+  description: '관계를 선택하고 메시지를 분석해보세요. 말투, 메시지 유형, 대화 흐름을 분석하고 관계에 맞는 답장을 추천해드려요.',
+  generator: 'v0.app',
+  icons: {
+    icon: [
+      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
+      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-icon.png',
+  },
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'light',
+  themeColor: '#f8f5fd',
+  width: 'device-width',
+  initialScale: 1,
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html lang="ko" className={notoSansKr.variable}>
+      <body className="font-sans antialiased">
+        {children}
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            classNames: {
+              toast: '!rounded-2xl !border-border !shadow-lift !font-sans',
+            },
+          }}
+        />
+        {process.env.NODE_ENV === 'production' && <Analytics />}
+      </body>
+    </html>
+  )
+}

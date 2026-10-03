@@ -1,0 +1,85 @@
+'use client'
+
+import { Check, Copy } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { copyText } from '@/lib/clipboard'
+import type { ReplyStyle } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import { SectionTitle } from './section-title'
+
+export function ReplySection({ styles, isRomance }: { styles: ReplyStyle[]; isRomance: boolean }) {
+  const [activeId, setActiveId] = useState(styles[0]?.id)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const active = styles.find((s) => s.id === activeId) ?? styles[0]
+
+  if (!active) return null
+
+  const copy = async (text: string, key: string) => {
+    const ok = await copyText(text)
+    if (ok) {
+      toast.success('답장이 복사되었습니다!')
+      setCopiedKey(key)
+      setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1500)
+    } else {
+      toast.error('복사에 실패했어요. 길게 눌러 직접 복사해주세요.')
+    }
+  }
+
+  return (
+    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+      <SectionTitle
+        emoji="💬"
+        title="이렇게 답해보세요"
+        description={isRomance ? '분위기에 맞는 스타일을 골라보세요.' : '관계에 어울리는 말투로 준비했어요.'}
+      />
+
+      <div role="tablist" aria-label="답장 스타일" className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        {styles.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={s.id === active.id}
+            onClick={() => setActiveId(s.id)}
+            className={cn(
+              'press shrink-0 rounded-full border px-4 py-2 text-sm font-semibold',
+              s.id === active.id
+                ? 'border-primary bg-primary text-primary-foreground shadow-soft'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span aria-hidden>{s.emoji}</span> {s.label}
+          </button>
+        ))}
+      </div>
+
+      <ol key={active.id} role="tabpanel" className="mt-4 space-y-2.5 animate-in fade-in duration-300">
+        {active.replies.slice(0, 3).map((reply, i) => {
+          const key = `${active.id}-${i}`
+          const copied = copiedKey === key
+          return (
+            <li key={key} className="flex items-center gap-3 rounded-2xl border border-border bg-background p-3 pl-4">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">
+                {i + 1}
+              </span>
+              <p className="flex-1 text-sm leading-relaxed">{reply}</p>
+              <button
+                type="button"
+                onClick={() => copy(reply, key)}
+                className={cn(
+                  'press flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold',
+                  copied ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground shadow-soft hover:bg-secondary',
+                )}
+                aria-label={`${i + 1}번 답장 복사`}
+              >
+                {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                <span className="hidden sm:inline">{copied ? '복사됨' : '📋 복사'}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
