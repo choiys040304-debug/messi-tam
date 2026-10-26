@@ -4,6 +4,8 @@ import { Noto_Sans_KR } from 'next/font/google'
 import { Toaster } from 'sonner'
 import './globals.css'
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://example.com'
+
 const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
   weight: ['400', '500', '700', '800'],
@@ -12,6 +14,7 @@ const notoSansKr = Noto_Sans_KR({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: '메시지 탐정 — 이 메시지, 대체 무슨 뜻일까?',
   description: '관계를 선택하고 메시지를 분석해보세요. 말투, 메시지 유형, 대화 흐름을 분석하고 관계에 맞는 답장을 추천해드려요.',
   generator: 'v0.app',
