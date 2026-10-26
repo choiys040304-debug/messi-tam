@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Noto_Sans_KR } from 'next/font/google'
 import { Toaster } from 'sonner'
+import { SiteFooter } from '@/components/site-footer'
 import './globals.css'
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://example.com'
@@ -46,7 +47,10 @@ export default function RootLayout({
         <meta name="naver-site-verification" content="5e7827dc11634efe10dde48f24ad6d2090a57ad6" />
       </head>
       <body className="font-sans antialiased">
-        {children}
+        <div className="min-h-screen">
+          {children}
+        </div>
+        <SiteFooter />
         <Toaster
           position="top-center"
           toastOptions={{
