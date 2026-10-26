@@ -39,6 +39,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" className={notoSansKr.variable}>
+      <head>
+        <meta name="naver-site-verification" content="5e7827dc11634efe10dde48f24ad6d2090a57ad6" />
+      </head>
       <body className="font-sans antialiased">
         {children}
         <Toaster
