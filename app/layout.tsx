@@ -5,7 +5,7 @@ import { Toaster } from 'sonner'
 import { SiteFooter } from '@/components/site-footer'
 import './globals.css'
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://example.com'
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.msgcase.kr'
 
 const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],

@@ -20,6 +20,8 @@ interface Props {
 
 export function ResultScreen({ result, onReanalyze, onHome }: Props) {
   const [shareOpen, setShareOpen] = useState(false)
+  const isRomanceRelation = result.relation.id === 'romance'
+  const shouldShowRomanceAnalysis = isRomanceRelation && Boolean(result.romance)
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
@@ -29,9 +31,9 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
 
       <CluesCard title={result.cluesTitle} clues={result.clues} />
 
-      {result.romance && <RomanceSection romance={result.romance} />}
+      {shouldShowRomanceAnalysis && <RomanceSection romance={result.romance} />}
 
-      <ReplySection styles={result.replyStyles} isRomance={Boolean(result.romance)} />
+      <ReplySection styles={result.replyStyles} isRomance={shouldShowRomanceAnalysis} />
 
       <VerdictCard verdict={result.verdict} />
 

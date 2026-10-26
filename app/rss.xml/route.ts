@@ -1,4 +1,4 @@
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://example.com'
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.msgcase.kr'
 
 export async function GET() {
   const now = new Date().toUTCString()
