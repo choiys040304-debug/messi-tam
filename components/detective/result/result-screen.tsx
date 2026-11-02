@@ -44,7 +44,7 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
         <Button
           size="xl"
           onClick={() => setShareOpen(true)}
-          className="press h-14 bg-primary shadow-lift hover:opacity-95 sm:col-span-3"
+          className="press h-14 bg-gradient-to-r from-primary to-primary/70 shadow-lift hover:opacity-95 sm:col-span-3"
         >
           <Camera className="size-5" aria-hidden />
           {'📸 결과 카드 만들기'}

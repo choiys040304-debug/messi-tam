@@ -12,7 +12,7 @@ function Gauge({ score }: { score: number | null }) {
         {Array.from({ length: 5 }, (_, i) => (
           <span
             key={i}
-            className={i < score ? 'h-2 w-5 rounded-full bg-primary' : 'h-2 w-5 rounded-full bg-muted'}
+            className={i < score ? 'h-2 w-5 rounded-full bg-gradient-to-r from-primary to-primary/70' : 'h-2 w-5 rounded-full bg-muted'}
           />
         ))}
       </div>
@@ -23,7 +23,7 @@ function Gauge({ score }: { score: number | null }) {
 
 export function RomanceSection({ romance }: { romance: RomanceAnalysis }) {
   return (
-    <section className="rounded-xl border border-highlight/60 bg-gradient-to-br from-card to-highlight-soft p-5 shadow-soft sm:p-6">
+    <section className="rounded-[2rem] border border-highlight/60 bg-gradient-to-br from-card to-highlight-soft p-5 shadow-soft sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <SectionTitle emoji="💗" title="연애 분석" description="썸/연인 관계에서만 제공되는 대화 특징 분석이에요." />
         <span className="rounded-full bg-highlight px-2.5 py-1 text-[10px] font-bold text-primary">썸/연인 전용</span>

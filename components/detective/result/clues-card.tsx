@@ -5,7 +5,7 @@ import { SectionTitle } from './section-title'
 
 export function CluesCard({ title, clues }: { title: string; clues: Clue[] }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
+    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
       <SectionTitle emoji="🗂️" title={title} description="선택한 관계에 맞춰 중요한 단서를 찾아봤어요." />
       <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
         {clues.map((c) => (

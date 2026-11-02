@@ -1,7 +1,7 @@
 export function SectionTitle({ emoji, title, description }: { emoji: string; title: string; description?: string }) {
   return (
     <div>
-      <h2 className="flex items-center gap-2 font-serif text-lg font-black">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold">
         <span aria-hidden>{emoji}</span>
         {title}
       </h2>

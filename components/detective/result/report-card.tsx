@@ -12,7 +12,7 @@ export function ReportCard({ items }: { items: ReportItem[] }) {
   if (!items.length) return null
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
+    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
       <SectionTitle emoji="🗂️" title="수사 보고서" description="메시지에서 찾은 단서와, 단서로 짐작한 추측을 나눠서 정리했어요." />
 
       <dl className="mt-4 divide-y divide-dashed divide-border rounded-2xl border border-border bg-background">

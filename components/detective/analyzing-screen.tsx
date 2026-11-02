@@ -3,7 +3,7 @@
 import { Check, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { CaseEmblem } from './mascot'
+import { Mascot } from './mascot'
 
 const STEPS = [
   { emoji: '🔎', text: '메시지를 살펴보는 중...' },
@@ -24,10 +24,10 @@ export function AnalyzingScreen() {
 
   return (
     <div className="flex flex-1 items-center justify-center py-8" role="status" aria-live="polite">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-lift">
+      <div className="w-full max-w-md rounded-[2rem] border border-border bg-card p-8 text-center shadow-lift">
         <div className="relative mx-auto mb-6 flex size-44 items-center justify-center">
           <div className="absolute inset-0 animate-ping rounded-full bg-primary/10 [animation-duration:2s]" aria-hidden />
-          <CaseEmblem className="size-40" />
+          <Mascot className="size-40 bg-secondary" />
           <span
             className="animate-search-sweep absolute -bottom-1 flex size-14 items-center justify-center rounded-full border-4 border-card bg-highlight text-primary shadow-lift"
             aria-hidden
@@ -43,7 +43,7 @@ export function AnalyzingScreen() {
 
         <div className="mt-5 h-2 overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-primary to-primary/70 transition-all duration-500 ease-out"
             style={{ width: `${((current + 1) / STEPS.length) * 100}%` }}
           />
         </div>

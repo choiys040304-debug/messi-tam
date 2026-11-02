@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Nanum_Gothic_Coding, Noto_Sans_KR, Noto_Serif_KR } from 'next/font/google'
+import { Noto_Sans_KR } from 'next/font/google'
 import { Toaster } from 'sonner'
 import { SiteFooter } from '@/components/site-footer'
 import './globals.css'
@@ -11,20 +11,6 @@ const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
   weight: ['400', '500', '700', '800'],
   variable: '--font-noto-sans-kr',
-  display: 'swap',
-})
-
-const notoSerifKr = Noto_Serif_KR({
-  subsets: ['latin'],
-  weight: ['700', '900'],
-  variable: '--font-noto-serif-kr',
-  display: 'swap',
-})
-
-const nanumCoding = Nanum_Gothic_Coding({
-  subsets: ['latin'],
-  weight: ['400', '700'],
-  variable: '--font-nanum-coding',
   display: 'swap',
 })
 
@@ -45,7 +31,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f5efe0',
+  themeColor: '#f8f3e6',
   width: 'device-width',
   initialScale: 1,
 }
@@ -56,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} ${notoSerifKr.variable} ${nanumCoding.variable}`}>
+    <html lang="ko" className={notoSansKr.variable}>
       <head>
         <meta name="naver-site-verification" content="5e7827dc11634efe10dde48f24ad6d2090a57ad6" />
         <script
