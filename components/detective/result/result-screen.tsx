@@ -7,6 +7,7 @@ import type { AnalysisResult } from '@/lib/types'
 import { CaseHeader } from './case-header'
 import { CluesCard } from './clues-card'
 import { ReplySection } from './reply-section'
+import { ReportCard } from './report-card'
 import { RomanceSection } from './romance-section'
 import { ShareCardDialog } from './share-card-dialog'
 import { StatsGrid } from './stats-grid'
@@ -26,6 +27,8 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <CaseHeader result={result} />
+
+      <ReportCard items={result.report ?? []} />
 
       <StatsGrid stats={result.stats} />
 

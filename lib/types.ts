@@ -60,6 +60,16 @@ export interface ReplyStyle {
   replies: string[]
 }
 
+export interface ReportItem {
+  key: string
+  emoji: string
+  label: string
+  value: string
+  detail: string
+  /** clue: 메시지에 실제로 있는 근거 · guess: 근거로 짐작한 해석 · meta: 분석 자체에 대한 정보 */
+  kind: 'clue' | 'guess' | 'meta'
+}
+
 export interface RomanceMetric {
   key: string
   emoji: string
@@ -92,6 +102,8 @@ export interface AnalysisResult {
   stats: StatItem[]
   cluesTitle: string
   clues: Clue[]
+  /** 탐정 수사 보고서. 메시지에서 확인한 단서(clue)와 단서로 짐작한 추측(guess)을 구분한다. */
+  report: ReportItem[]
   replyStyles: ReplyStyle[]
   /** 상대 말투에 맞춰 답장을 어떻게 다듬었는지. 비어 있으면 기본 안내를 보여준다. */
   replyNote?: string

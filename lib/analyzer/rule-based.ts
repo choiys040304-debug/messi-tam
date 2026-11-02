@@ -4,6 +4,7 @@ import type {
   Clue,
   MessageType,
   RelationId,
+  ReportItem,
   RomanceAnalysis,
   RomanceMetric,
   StatItem,
@@ -307,6 +308,137 @@ function buildVerdict(relation: RelationId, f: Features) {
   return `${VERDICT_SUBJECT[relation]} 메시지는 '${f.messageType}'에 가까우니, ${tip}`
 }
 
+function buildCaseType(relation: RelationId, f: Features): string {
+  const e = f.entities
+  if (f.unclear) return '판독 불가 메시지'
+  switch (f.messageType) {
+    case '일정 조율':
+      if (e.when && e.place) return '약속 확정 단계'
+      if (f.endsWithQuestion) return '단순 일정 확인'
+      return e.when ? '일정 제안' : '일정 조율 시도'
+    case '요청':
+      return e.deadline ? '기한 있는 요청' : relation === 'boss' || relation === 'professor' ? '업무·과제 요청' : '부탁'
+    case '질문':
+      return relation === 'trade' && e.price ? '가격·거래 문의' : '답변 대기 중인 질문'
+    case '대화 이어가기':
+      return '일상 대화'
+    case '확인·동의':
+      return '단순 확인·동의'
+    default:
+      return '정보 전달·공지'
+  }
+}
+
+const INTENT_BY_TYPE: Record<MessageType, { value: string; detail: string }> = {
+  '일정 조율': { value: '약속 가능 여부 확인', detail: '시간을 맞춰보려는 것으로 보여요.' },
+  요청: { value: '도움·처리 기대', detail: '내가 해주길 바라는 일이 있는 것으로 보여요.' },
+  질문: { value: '답변 듣기', detail: '궁금한 점에 대한 답을 기다리는 것으로 보여요.' },
+  '대화 이어가기': { value: '대화 이어가기', detail: '이야기를 계속 나누고 싶은 마음일 수 있어요.' },
+  '확인·동의': { value: '내용 정리·마무리', detail: '얘기한 내용을 확인하고 정리하려는 것으로 보여요.' },
+  '정보 전달': { value: '내용 공유', detail: '알려야 할 내용을 전하려는 것으로 보여요.' },
+}
+
+const INTENT_BY_EMOTION: Partial<Record<Features['emotion'], { value: string; detail: string }>> = {
+  sorry: { value: '미안함 전하기', detail: '사과하고 이해를 구하려는 것으로 보여요.' },
+  upset: { value: '서운함 알리기', detail: '서운한 마음을 알아줬으면 하는 것일 수 있어요.' },
+  thanks: { value: '고마움 표현', detail: '고마운 마음을 전하려는 것으로 보여요.' },
+  sad: { value: '공감 바라기', detail: '힘든 상황을 털어놓고 공감이나 위로를 바랄 수 있어요.' },
+  excited: { value: '기쁨 나누기', detail: '좋은 일을 함께 나누고 싶은 것으로 보여요.' },
+}
+
+const COLD = /(알아서\s?해|됐어|됐다|그만|마음대로|맘대로|상관\s?없|몰라)/g
+const SHORT_REPLY = /^(ㅇㅇ|응|어|네|넵|ㅇㅋ|알겠어|그래|ㅇ)[.\s]*$/
+
+function moodSignals(f: Features) {
+  const t = f.baseTexts.join('\n')
+  const negative: string[] = []
+  if (f.emotion === 'upset') negative.push('서운함을 드러내는 표현')
+  const cold = matches(t, COLD)
+  if (cold.length) negative.push(`${quote(cold.slice(0, 2))} 같은 거리를 두는 표현`)
+  if (/\.{2,}|…/.test(f.focus)) negative.push('말줄임표(...)')
+  const earlierLong = f.baseTexts.slice(0, -1).some((x) => x.length >= 10)
+  if (f.themCount >= 2 && earlierLong && SHORT_REPLY.test(f.focus)) negative.push('이전보다 눈에 띄게 짧아진 답')
+
+  const positive: string[] = []
+  if (f.laughCount) positive.push('웃음 표현')
+  if (f.emojis.length) positive.push('이모지')
+  if (f.emotion === 'thanks' || f.emotion === 'excited') positive.push(f.emotion === 'thanks' ? '고마움 표현' : '들뜬 표현')
+  if (matches(t, PATTERNS.warm).length) positive.push('다정한 표현')
+  if (f.exclamCount && f.emotion !== 'upset') positive.push('느낌표')
+  return { negative, positive }
+}
+
+function buildConfidence(f: Features) {
+  if (f.unclear) return { value: '낮음', detail: '메시지 내용을 알아보기 어려워 단서를 찾지 못했어요.' }
+  const points = Math.min(f.themCount, 3) + (f.avgLen >= 10 ? 1 : 0) + Math.min(f.typeEvidence.length, 2)
+  const base = `메시지 ${f.baseTexts.length}개 · 유형 단서 ${f.typeEvidence.length}개를 바탕으로 판단했어요.`
+  if (points >= 5) return { value: '높음', detail: base }
+  if (points >= 3) return { value: '보통', detail: `${base} 앞뒤 대화를 더 넣으면 더 정확해져요.` }
+  return { value: '낮음', detail: `${base} 메시지가 짧거나 적어서 단서가 부족해요.` }
+}
+
+function buildReport(relation: RelationId, f: Features): ReportItem[] {
+  const { speech, mood } = toneOf(f)
+  const e = f.entities
+  const mentioned = [
+    e.when && `시간 '${e.when}'`,
+    e.place && `장소 '${e.place}'`,
+    e.deadline && `기한 '${e.deadline}까지'`,
+    e.price && `가격 '${e.price}'`,
+  ].filter(Boolean)
+  const caseDetail = f.unclear
+    ? '의미를 알 수 있는 단어가 발견되지 않았어요.'
+    : mentioned.length
+      ? `언급된 정보: ${mentioned.join(' · ')}`
+      : f.typeEvidence.length
+        ? `${quote(f.typeEvidence)} 단서로 분류했어요.`
+        : '뚜렷한 요청·질문·일정 단서가 없어요.'
+
+  const { negative, positive } = moodSignals(f)
+  const plainType = f.messageType === '정보 전달' || f.messageType === '대화 이어가기'
+
+  const intent = f.onlyMine
+    ? { value: '판단 보류', detail: '내 메시지만 입력해서 상대방의 의도는 추측하지 않았어요.' }
+    : f.unclear
+      ? { value: '판단 보류', detail: '메시지를 알아보기 어려워 의도를 추측하지 않았어요.' }
+      : (INTENT_BY_EMOTION[f.emotion] ??
+        (negative.length && plainType
+          ? { value: '불편한 마음 표현', detail: '거리를 두는 표현이라 기분이 상했을 수도 있어요. 다만 그냥 말버릇일 수도 있어요.' }
+          : INTENT_BY_TYPE[f.messageType]))
+
+  const toneEvidence = [
+    f.laughCount ? `웃음 ${f.laughCount}회` : '',
+    f.emojiCount ? `이모지 ${f.emojiCount}개` : '',
+    f.exclamCount ? `느낌표 ${f.exclamCount}개` : '',
+    `평균 ${f.avgLen}자`,
+  ].filter(Boolean)
+  const direct = f.hasRequest || f.endsWithQuestion || f.avgLen < 12
+  const toneValue = f.unclear
+    ? '판단 보류'
+    : [f.speech !== 'none' ? speech : '', mood, direct ? '직접적' : ''].filter(Boolean).join(' · ')
+
+  let atmosphere = { value: '차분함·중립', detail: '감정이 크게 드러나는 표현은 없어요.' }
+  if (f.unclear) atmosphere = { value: '판단 보류', detail: '메시지를 알아보기 어려워 분위기를 판단하지 않았어요.' }
+  else if (negative.length && positive.length) atmosphere = { value: '복합적', detail: `좋은 단서(${positive.join(', ')})와 살펴볼 단서(${negative.join(', ')})가 함께 있어요.` }
+  else if (negative.length) atmosphere = { value: '조심스러움', detail: `살펴볼 단서: ${negative.join(', ')}` }
+  else if (f.emotion === 'sad') atmosphere = { value: '조금 지친 분위기', detail: '힘들거나 피곤하다는 표현이 있어요.' }
+  else if (positive.length) atmosphere = { value: '긍정적', detail: `발견된 단서: ${positive.join(', ')}` }
+
+  let judgment = { value: '특별한 부정적 신호는 발견되지 않음', detail: '메시지에서 불편함이나 거리를 두는 단서는 찾지 못했어요.' }
+  if (f.unclear) judgment = { value: '판단 보류', detail: '메시지를 다시 확인한 뒤 분석해보세요.' }
+  else if (negative.length) judgment = { value: '살펴볼 신호가 있음', detail: `${negative[0]} 단서가 있지만, 바쁘거나 습관일 수도 있어요. 단정하지 말고 가볍게 상황을 물어보세요.` }
+  else if (f.emotion === 'sad') judgment = { value: '나에 대한 부정적 신호는 아님', detail: '지친 기색은 상대방의 상황 때문일 가능성이 커요. 공감 한마디가 도움이 될 수 있어요.' }
+
+  return [
+    { key: 'case', emoji: '📁', label: '사건 유형', value: buildCaseType(relation, f), detail: caseDetail, kind: 'clue' },
+    { key: 'intent', emoji: '🎯', label: '숨은 의도', value: intent.value, detail: intent.detail, kind: 'guess' },
+    { key: 'tone', emoji: '🗣️', label: '말투 분석', value: toneValue, detail: toneEvidence.join(' · '), kind: 'clue' },
+    { key: 'mood', emoji: '🌤️', label: '대화 분위기', value: atmosphere.value, detail: atmosphere.detail, kind: 'clue' },
+    { key: 'judgment', emoji: '🕵️', label: '탐정의 판단', value: judgment.value, detail: judgment.detail, kind: 'guess' },
+    { key: 'confidence', emoji: '📊', label: '분석 신뢰도', kind: 'meta', ...buildConfidence(f) },
+  ]
+}
+
 const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)))
 
 function buildRomance(f: Features): RomanceAnalysis {
@@ -425,6 +557,7 @@ export function ruleBasedAnalyze({ relation, messages }: AnalysisInput): Analysi
     stats,
     cluesTitle: title,
     clues,
+    report: buildReport(relation.id, f),
     replyStyles: f.unclear ? [] : buildReplyStyles(relation.id, f.messageType, f.entities, tone),
     replyNote: f.unclear ? '' : describeTone(relation.id, tone),
     romance,
