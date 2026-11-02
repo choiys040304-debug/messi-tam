@@ -8,12 +8,23 @@ import type { ReplyStyle } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { SectionTitle } from './section-title'
 
-export function ReplySection({ styles, isRomance }: { styles: ReplyStyle[]; isRomance: boolean }) {
+export function ReplySection({ styles, note, isRomance }: { styles: ReplyStyle[]; note?: string; isRomance: boolean }) {
   const [activeId, setActiveId] = useState(styles[0]?.id)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const active = styles.find((s) => s.id === activeId) ?? styles[0]
 
-  if (!active) return null
+  if (!active) {
+    return (
+      <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+        <SectionTitle emoji="💬" title="이렇게 답해보세요" description="메시지 내용을 알아보기 어려워요." />
+        <div className="mt-4 rounded-2xl border border-dashed border-border bg-background p-5 text-center">
+          <p className="text-2xl" aria-hidden>🤔</p>
+          <p className="mt-2 text-sm font-semibold">메시지가 이상해서 추천할 답장이 없어요.</p>
+          <p className="mt-1 text-xs text-muted-foreground">오타나 의미 없는 글자가 없는지 확인하고 다시 분석해주세요.</p>
+        </div>
+      </section>
+    )
+  }
 
   const copy = async (text: string, key: string) => {
     const ok = await copyText(text)
@@ -31,7 +42,7 @@ export function ReplySection({ styles, isRomance }: { styles: ReplyStyle[]; isRo
       <SectionTitle
         emoji="💬"
         title="이렇게 답해보세요"
-        description={isRomance ? '분위기에 맞는 스타일을 골라보세요.' : '관계에 어울리는 말투로 준비했어요.'}
+        description={note || (isRomance ? '분위기에 맞는 스타일을 골라보세요.' : '관계에 어울리는 말투로 준비했어요.')}
       />
 
       <div role="tablist" aria-label="답장 스타일" className="mt-4 flex gap-2 overflow-x-auto pb-1">

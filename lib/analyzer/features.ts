@@ -114,6 +114,42 @@ function extractEntities(texts: string[]): Entities {
   }
 }
 
+export type Emotion = 'sorry' | 'upset' | 'thanks' | 'sad' | 'excited' | 'none'
+
+const EMOTIONS: [Exclude<Emotion, 'none'>, RegExp][] = [
+  ['sorry', /(미안|죄송|ㅈㅅ|늦어서|깜빡했)/],
+  ['upset', /(서운|섭섭|실망|읽씹|왜\s?(답|연락)\s?안|너무하)/],
+  ['thanks', /(고마|감사|ㄱㅅ|땡큐|thx|thank)/i],
+  ['sad', /(ㅠ|ㅜ|힘들|피곤|우울|속상|슬퍼|슬프|아파|아프|지쳐|지친|짜증|망했|스트레스)/],
+  ['excited', /(대박|최고|신나|짱|미쳤|합격|성공|드디어|!{2,})/],
+]
+
+function detectEmotion(texts: string[]): Emotion {
+  for (const text of texts.slice(-2).reverse()) {
+    const hit = EMOTIONS.find(([, pattern]) => pattern.test(text))
+    if (hit) return hit[0]
+  }
+  return 'none'
+}
+
+// 자음·모음만 마구 친 메시지(ㅁㄴㅇㄹ)나 한글 없는 알 수 없는 문자열이면 답장을 추천하지 않는다.
+// ㅋㅋ·ㅠㅠ 같은 감정 표현과 ㅇㅇ·ㅇㅋ 같은 줄임말은 정상 메시지로 본다.
+const OK_JAMO = /(ㅋ+|ㅎ+|ㅠ+|ㅜ+|ㅇㅇ|ㅇㅋ|ㄱㄱ|ㄴㄴ|ㅈㅅ|ㄱㅅ|ㅊㅋ|ㄷㄷ|ㅂㅂ|ㅃㅃ|ㅇㅈ|ㄹㅇ)/g
+const OK_LATIN = /^(ok|okay|lol|thx|thanks|thank you|hi|hello|bye|yes|no|good|nice|sorry)$/i
+
+export function isUnclear(text: string): boolean {
+  const core = text
+    .replace(PATTERNS.emoji, '')
+    .replace(OK_JAMO, '')
+    .replace(/[\s\d.,!?~^*:;()'"\-_/♥♡]/g, '')
+  if (!core) return false
+  const jamo = (core.match(/[ㄱ-ㅣ]/g) ?? []).length
+  const hangul = (core.match(/[가-힣]/g) ?? []).length
+  if (jamo >= 2 && jamo >= hangul) return true
+  if (hangul === 0 && /[A-Za-z]/.test(core)) return !OK_LATIN.test(text.trim().replace(/[.!?~]+$/, ''))
+  return hangul === 0
+}
+
 const TYPE_PRIORITY: MessageType[] = ['일정 조율', '요청', '질문', '대화 이어가기', '확인·동의', '정보 전달']
 
 function scoreTypes(focus: string, earlier: string[]) {
@@ -217,6 +253,8 @@ export function extractFeatures(messages: ChatMessage[]) {
     questionMarkCount: (joined.match(/[?？]/g) ?? []).length,
     tildeCount: (joined.match(/~/g) ?? []).length,
     speech: speechLevel(baseTexts),
+    emotion: detectEmotion(baseTexts),
+    unclear: isUnclear(focus),
     mySpeech: speechLevel(meTexts),
     lastSender,
     endsWithQuestion: lastSender === 'them' && isQuestion(focus),
