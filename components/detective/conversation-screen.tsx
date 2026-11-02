@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ImageUp, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,52 @@ import { cn } from '@/lib/utils'
 import { Mascot } from './mascot'
 import { MessageBubble } from './message-bubble'
 import { ScreenHeading } from './screen-heading'
+
+async function loadTesseract() {
+  const globalWithTesseract = globalThis as typeof globalThis & {
+    Tesseract?: {
+      recognize: (file: Blob | File, lang: string, options?: Record<string, unknown>) => Promise<{ data: { text: string } }>
+    }
+  }
+
+  if (globalWithTesseract.Tesseract) {
+    return globalWithTesseract.Tesseract
+  }
+
+  const existingScript = document.querySelector<HTMLScriptElement>('script[data-ocr-loader="tesseract"]')
+  if (existingScript) {
+    if (existingScript.dataset.loaded === 'true' || globalWithTesseract.Tesseract) {
+      if (!globalWithTesseract.Tesseract) {
+        throw new Error('OCR 라이브러리를 초기화하지 못했어요.')
+      }
+      return globalWithTesseract.Tesseract
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      existingScript.addEventListener('load', () => resolve(), { once: true })
+      existingScript.addEventListener('error', () => reject(new Error('OCR 라이브러리 로딩에 실패했어요.')), { once: true })
+    })
+  } else {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+      script.async = true
+      script.dataset.ocrLoader = 'tesseract'
+      script.onload = () => {
+        script.dataset.loaded = 'true'
+        resolve()
+      }
+      script.onerror = () => reject(new Error('OCR 라이브러리 로딩에 실패했어요.'))
+      document.head.appendChild(script)
+    })
+  }
+
+  if (!globalWithTesseract.Tesseract) {
+    throw new Error('OCR 라이브러리를 초기화하지 못했어요.')
+  }
+
+  return globalWithTesseract.Tesseract
+}
 
 export const MAX_MESSAGES = 30
 export const MAX_LENGTH = 500
@@ -28,8 +74,10 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
   const [sender, setSender] = useState<Sender>('them')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
+  const [isOcrLoading, setIsOcrLoading] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const el = scrollRef.current
@@ -71,6 +119,59 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
   const clearAll = () => {
     if (!messages.length) return
     if (window.confirm('입력한 메시지를 모두 지울까요?')) onChange([])
+  }
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('이미지 파일만 첨부할 수 있어요.')
+      event.target.value = ''
+      return
+    }
+
+    if (messages.length >= MAX_MESSAGES) {
+      setError(`메시지는 최대 ${MAX_MESSAGES}개까지 추가할 수 있어요.`)
+      event.target.value = ''
+      return
+    }
+
+    setIsOcrLoading(true)
+    setError('')
+
+    try {
+      const TesseractLib = await loadTesseract()
+      const result = await TesseractLib.recognize(file, 'kor+eng')
+      const lines = result.data.text
+        .replace(/\r/g, '')
+        .split(/\n+/)
+        .map((line) => line.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+
+      if (!lines.length) {
+        throw new Error('이미지에서 읽을 수 있는 텍스트가 없어요. 다른 캡처본을 넣어보세요.')
+      }
+
+      const limit = Math.max(0, MAX_MESSAGES - messages.length)
+      const selected = lines.slice(0, limit)
+      const nextMessages = selected.map((line, index) => ({
+        id: newId(),
+        sender: index % 2 === 0 ? sender : sender === 'them' ? 'me' : 'them',
+        text: line,
+      }))
+
+      onChange([...messages, ...nextMessages])
+      setSender((s) => (s === 'them' ? 'me' : 'them'))
+      toast.success(`캡처본에서 ${nextMessages.length}개의 문장을 불러왔어요.`)
+      inputRef.current?.focus()
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : '캡처본을 읽는 중 문제가 발생했어요.'
+      setError(message)
+    } finally {
+      setIsOcrLoading(false)
+      event.target.value = ''
+    }
   }
 
   const startAnalysis = () => {
@@ -203,17 +304,37 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               placeholder={sender === 'them' ? '상대방이 보낸 메시지를 입력하세요' : '내가 보낸 메시지를 입력하세요'}
               className="field-sizing-content max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-ring/30"
             />
-            <Button
-              size="icon-lg"
-              onClick={add}
-              aria-label="메시지 추가"
-              className="press size-12 rounded-2xl shadow-soft hover:bg-primary/90"
-            >
-              <Plus className="size-5" aria-hidden />
-            </Button>
+            <div className="flex items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageUpload}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isOcrLoading}
+                aria-label="캡처본 첨부"
+                className="press size-12 rounded-2xl border-dashed shadow-soft"
+              >
+                {isOcrLoading ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <ImageUp className="size-5" aria-hidden />}
+              </Button>
+              <Button
+                size="icon-lg"
+                onClick={add}
+                aria-label="메시지 추가"
+                className="press size-12 rounded-2xl shadow-soft hover:bg-primary/90"
+              >
+                <Plus className="size-5" aria-hidden />
+              </Button>
+            </div>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 추가 후 보낸 사람이 자동으로 바뀌어요'}
+            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 캡처본을 올리면 OCR로 텍스트를 읽어 추가해줘요'}
           </p>
         </div>
       </section>
