@@ -59,7 +59,7 @@ export function RelationScreen({ initial, onBack, onNext }: Props) {
               className={cn(
                 'press group relative flex flex-col items-start gap-2 rounded-3xl border bg-card p-4 text-left shadow-soft hover:shadow-lift focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:p-5',
                 active ? 'border-primary ring-2 ring-primary/20' : 'border-border',
-                r.id === 'romance' && !active && 'bg-gradient-to-br from-card to-pink-soft/60',
+                r.id === 'romance' && !active && 'bg-gradient-to-br from-card to-highlight-soft/60',
               )}
             >
               <span
@@ -74,7 +74,7 @@ export function RelationScreen({ initial, onBack, onNext }: Props) {
               <span className="text-sm font-bold sm:text-base">{r.label}</span>
               <span className="text-xs leading-snug text-muted-foreground">{r.description}</span>
               {r.id === 'romance' && (
-                <span className="absolute top-3 right-3 rounded-full bg-pink px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="absolute top-3 right-3 rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-primary">
                   연애 분석
                 </span>
               )}

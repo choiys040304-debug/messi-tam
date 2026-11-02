@@ -6,6 +6,8 @@
 
 @theme inline {
   --font-sans: var(--font-noto-sans-kr), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif-kr), ui-serif, Georgia, serif;
+  --font-mono: var(--font-nanum-coding), ui-monospace, 'Courier New', monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -18,8 +20,10 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
-  --color-pink: var(--pink);
-  --color-pink-soft: var(--pink-soft);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-stamp: var(--stamp);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -33,33 +37,36 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --shadow-soft: 0 1px 2px oklch(0.4 0.1 295 / 0.04), 0 8px 24px -6px oklch(0.4 0.12 295 / 0.12);
-  --shadow-lift: 0 2px 4px oklch(0.4 0.1 295 / 0.06), 0 18px 40px -10px oklch(0.45 0.16 300 / 0.25);
+  --shadow-soft: 0 1px 2px oklch(0.25 0.05 262 / 0.05), 0 6px 18px -8px oklch(0.25 0.05 262 / 0.14);
+  --shadow-lift: 0 2px 4px oklch(0.25 0.05 262 / 0.07), 0 16px 34px -12px oklch(0.25 0.05 262 / 0.28);
 }
 
+/* 크림(종이) + 짙은 네이비(잉크) + 노랑(형광펜) */
 :root {
   color-scheme: light;
-  --background: oklch(0.982 0.008 300);
-  --foreground: oklch(0.24 0.04 290);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.04 290);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.04 290);
-  --primary: oklch(0.54 0.2 293);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.025 300);
-  --secondary-foreground: oklch(0.38 0.14 293);
-  --muted: oklch(0.965 0.01 300);
-  --muted-foreground: oklch(0.52 0.03 290);
-  --accent: oklch(0.95 0.03 350);
-  --accent-foreground: oklch(0.45 0.16 355);
-  --pink: oklch(0.7 0.17 355);
-  --pink-soft: oklch(0.955 0.03 355);
-  --destructive: oklch(0.6 0.22 25);
-  --border: oklch(0.92 0.015 300);
-  --input: oklch(0.9 0.02 300);
-  --ring: oklch(0.6 0.18 293);
-  --radius: 0.875rem;
+  --background: oklch(0.962 0.022 88);
+  --foreground: oklch(0.24 0.05 262);
+  --card: oklch(0.99 0.01 90);
+  --card-foreground: oklch(0.24 0.05 262);
+  --popover: oklch(0.99 0.01 90);
+  --popover-foreground: oklch(0.24 0.05 262);
+  --primary: oklch(0.28 0.06 262);
+  --primary-foreground: oklch(0.97 0.02 90);
+  --secondary: oklch(0.93 0.035 88);
+  --secondary-foreground: oklch(0.28 0.06 262);
+  --muted: oklch(0.94 0.022 88);
+  --muted-foreground: oklch(0.47 0.03 260);
+  --accent: oklch(0.94 0.07 95);
+  --accent-foreground: oklch(0.38 0.08 70);
+  --highlight: oklch(0.86 0.16 92);
+  --highlight-soft: oklch(0.95 0.06 95);
+  --highlight-foreground: oklch(0.45 0.1 75);
+  --stamp: oklch(0.52 0.18 27);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.86 0.03 85);
+  --input: oklch(0.84 0.035 85);
+  --ring: oklch(0.45 0.08 262);
+  --radius: 0.5rem;
 }
 
 @layer base {
@@ -78,8 +85,13 @@
 
 @layer utilities {
   .bg-dots {
-    background-image: radial-gradient(oklch(0.54 0.2 293 / 0.08) 1px, transparent 1px);
+    background-image: radial-gradient(oklch(0.28 0.06 262 / 0.07) 1px, transparent 1px);
     background-size: 22px 22px;
+  }
+  /* 형광펜으로 칠한 듯한 강조 */
+  .marker {
+    background-image: linear-gradient(transparent 58%, var(--highlight) 58%, var(--highlight) 92%, transparent 92%);
+    padding-inline: 0.1em;
   }
   .press {
     transition: transform 150ms ease, box-shadow 200ms ease, background-color 150ms ease, border-color 150ms ease;

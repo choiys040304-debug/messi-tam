@@ -12,7 +12,7 @@ function Gauge({ score }: { score: number | null }) {
         {Array.from({ length: 5 }, (_, i) => (
           <span
             key={i}
-            className={i < score ? 'h-2 w-5 rounded-full bg-gradient-to-r from-primary to-pink' : 'h-2 w-5 rounded-full bg-muted'}
+            className={i < score ? 'h-2 w-5 rounded-full bg-primary' : 'h-2 w-5 rounded-full bg-muted'}
           />
         ))}
       </div>
@@ -23,14 +23,14 @@ function Gauge({ score }: { score: number | null }) {
 
 export function RomanceSection({ romance }: { romance: RomanceAnalysis }) {
   return (
-    <section className="rounded-[2rem] border border-pink/30 bg-gradient-to-br from-card to-pink-soft p-5 shadow-soft sm:p-6">
+    <section className="rounded-xl border border-highlight/60 bg-gradient-to-br from-card to-highlight-soft p-5 shadow-soft sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <SectionTitle emoji="💗" title="연애 분석" description="썸/연인 관계에서만 제공되는 대화 특징 분석이에요." />
-        <span className="rounded-full bg-pink px-2.5 py-1 text-[10px] font-bold text-white">썸/연인 전용</span>
+        <span className="rounded-full bg-highlight px-2.5 py-1 text-[10px] font-bold text-primary">썸/연인 전용</span>
       </div>
 
-      <div className="mt-4 flex gap-2.5 rounded-2xl border border-pink/30 bg-card/80 p-3.5 text-xs leading-relaxed">
-        <Info className="mt-0.5 size-4 shrink-0 text-pink" aria-hidden />
+      <div className="mt-4 flex gap-2.5 rounded-2xl border border-highlight/60 bg-card/80 p-3.5 text-xs leading-relaxed">
+        <Info className="mt-0.5 size-4 shrink-0 text-highlight-foreground" aria-hidden />
         <p>
           <span className="font-bold">{'게이지는 실제 감정을 측정한 값이 아니에요. '}</span>
           {'메시지에서 발견되는 대화 특징(질문, 말투, 이모지, 길이 등)을 표현한 참고 지표예요.'}
@@ -55,7 +55,7 @@ export function RomanceSection({ romance }: { romance: RomanceAnalysis }) {
       <ul className="mt-4 space-y-1.5 rounded-2xl bg-card p-4 text-sm">
         {romance.summary.map((s) => (
           <li key={s} className="flex gap-2">
-            <span className="text-pink" aria-hidden>
+            <span className="text-highlight-foreground" aria-hidden>
               {'•'}
             </span>
             {s}

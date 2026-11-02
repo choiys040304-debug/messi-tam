@@ -4,7 +4,7 @@ import { SectionTitle } from './section-title'
 
 const KIND_BADGE: Record<ReportItem['kind'], { label: string; className: string }> = {
   clue: { label: '🔍 단서', className: 'bg-primary/10 text-primary' },
-  guess: { label: '💭 추측', className: 'bg-pink/15 text-pink' },
+  guess: { label: '💭 추측', className: 'bg-highlight/35 text-highlight-foreground' },
   meta: { label: '📊 참고', className: 'bg-muted text-muted-foreground' },
 }
 
@@ -12,7 +12,7 @@ export function ReportCard({ items }: { items: ReportItem[] }) {
   if (!items.length) return null
 
   return (
-    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
       <SectionTitle emoji="🗂️" title="수사 보고서" description="메시지에서 찾은 단서와, 단서로 짐작한 추측을 나눠서 정리했어요." />
 
       <dl className="mt-4 divide-y divide-dashed divide-border rounded-2xl border border-border bg-background">

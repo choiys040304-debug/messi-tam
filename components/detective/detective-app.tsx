@@ -55,8 +55,8 @@ export function DetectiveApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
-        <div className="absolute -top-32 -left-24 size-96 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/3 -right-32 size-96 rounded-full bg-pink/15 blur-3xl" />
+        <div className="absolute -top-32 -left-24 size-96 rounded-full bg-highlight/20 blur-3xl" />
+        <div className="absolute top-1/3 -right-32 size-96 rounded-full bg-highlight/15 blur-3xl" />
       </div>
 
       <AppHeader step={step} onHome={reset} />

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { copyText } from '@/lib/clipboard'
 import { formatCaseDate } from '@/lib/format'
 import type { AnalysisResult } from '@/lib/types'
+import { CaseEmblem } from '../mascot'
 
 interface Props {
   open: boolean
@@ -32,7 +33,7 @@ export function ShareCardDialog({ open, onOpenChange, result }: Props) {
 
   const renderPng = async () => {
     if (!cardRef.current) throw new Error('card not ready')
-    return toPng(cardRef.current, { pixelRatio: 2, cacheBust: true, backgroundColor: '#ffffff' })
+    return toPng(cardRef.current, { pixelRatio: 2, cacheBust: true, backgroundColor: '#1f2a44' })
   }
 
   const download = async () => {
@@ -79,7 +80,7 @@ export function ShareCardDialog({ open, onOpenChange, result }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto rounded-[2rem] p-5 sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto rounded-xl p-5 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-extrabold">{'📸 결과 카드'}</DialogTitle>
           <DialogDescription>이미지로 저장하거나 친구에게 공유해보세요.</DialogDescription>
@@ -88,35 +89,29 @@ export function ShareCardDialog({ open, onOpenChange, result }: Props) {
         <div className="flex justify-center">
           <div
             ref={cardRef}
-            className="w-full max-w-[360px] overflow-hidden rounded-[28px] bg-gradient-to-br from-[#efe7fd] via-white to-[#fde4f0] p-5"
+            className="w-full max-w-[360px] overflow-hidden rounded-xl bg-primary p-5"
           >
-            <div className="rounded-[22px] bg-white p-5 shadow-[0_10px_30px_-10px_rgba(110,60,200,0.3)]">
+            <div className="rounded-lg bg-card p-5 shadow-[0_10px_30px_-10px_rgba(10,20,50,0.5)]">
               <div className="flex items-center justify-between">
-                <span className="rounded-md bg-primary px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-white">
+                <span className="rounded-sm bg-primary px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-primary-foreground">
                   CASE #{result.caseNumber}
                 </span>
-                <span className="text-[11px] font-semibold text-muted-foreground">{formatCaseDate(result.createdAt)}</span>
+                <span className="font-mono text-[11px] font-semibold text-muted-foreground">{formatCaseDate(result.createdAt)}</span>
               </div>
 
               <div className="mt-4 flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- plain <img> renders reliably in html-to-image */}
-                <img
-                  src="/images/detective.png"
-                  alt=""
-                  className="size-16 rounded-full bg-secondary object-cover object-[50%_55%]"
-                  crossOrigin="anonymous"
-                />
+                <CaseEmblem className="size-14" />
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground">
                     {result.relation.emoji} {result.relation.label}
                   </p>
-                  <p className="text-xl font-extrabold text-primary">{result.messageType}</p>
+                  <p className="font-serif text-xl font-black text-primary">{result.messageType}</p>
                 </div>
               </div>
 
               <p className="mt-4 text-sm leading-snug font-bold text-foreground">{result.core}</p>
 
-              <dl className="mt-4 space-y-1.5 rounded-2xl bg-background p-3.5">
+              <dl className="mt-4 space-y-1.5 rounded-md bg-background p-3.5">
                 {result.highlights.map((h) => (
                   <div key={h.label} className="flex items-center justify-between gap-3 text-xs">
                     <dt className="text-muted-foreground">{h.label}</dt>
@@ -125,8 +120,8 @@ export function ShareCardDialog({ open, onOpenChange, result }: Props) {
                 ))}
               </dl>
 
-              <div className="mt-4 rounded-2xl bg-foreground p-3.5 text-white">
-                <p className="text-[10px] font-bold text-pink-soft">{'🕵️ 탐정의 한마디'}</p>
+              <div className="mt-4 rounded-md bg-primary p-3.5 text-primary-foreground">
+                <p className="text-[10px] font-bold text-highlight">{'🕵️ 탐정의 한마디'}</p>
                 <p className="mt-1 text-sm leading-snug font-bold">{result.verdict}</p>
               </div>
 

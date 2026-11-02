@@ -3,7 +3,7 @@ import { SectionTitle } from './section-title'
 
 export function StatsGrid({ stats }: { stats: StatItem[] }) {
   return (
-    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
       <SectionTitle emoji="📋" title="기본 분석" description="모든 관계에 공통으로 적용되는 메시지 특징이에요." />
       <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {stats.map((s) => (

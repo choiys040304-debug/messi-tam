@@ -15,7 +15,7 @@ export function ReplySection({ styles, note, isRomance }: { styles: ReplyStyle[]
 
   if (!active) {
     return (
-      <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
         <SectionTitle emoji="💬" title="이렇게 답해보세요" description="메시지 내용을 알아보기 어려워요." />
         <div className="mt-4 rounded-2xl border border-dashed border-border bg-background p-5 text-center">
           <p className="text-2xl" aria-hidden>🤔</p>
@@ -38,7 +38,7 @@ export function ReplySection({ styles, note, isRomance }: { styles: ReplyStyle[]
   }
 
   return (
-    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6">
       <SectionTitle
         emoji="💬"
         title="이렇게 답해보세요"

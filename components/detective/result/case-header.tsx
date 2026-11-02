@@ -1,17 +1,17 @@
 import { formatCaseDate } from '@/lib/format'
 import type { AnalysisResult } from '@/lib/types'
-import { Mascot } from '../mascot'
+import { CaseEmblem } from '../mascot'
 
 export function CaseHeader({ result }: { result: AnalysisResult }) {
   return (
-    <section className="relative overflow-hidden rounded-[2rem] border border-border bg-card shadow-lift">
-      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-primary to-pink px-5 py-3 text-primary-foreground sm:px-6">
+    <section className="relative overflow-hidden rounded-xl border border-border bg-card shadow-lift">
+      <div className="flex items-center justify-between gap-3 bg-primary px-5 py-3 text-primary-foreground sm:px-6">
         <span className="font-mono text-sm font-bold tracking-widest">CASE #{result.caseNumber}</span>
         <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold">{formatCaseDate(result.createdAt)}</span>
       </div>
 
       <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:p-6">
-        <Mascot className="hidden size-24 bg-secondary sm:block" />
+        <CaseEmblem className="hidden size-24 sm:block" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold">
@@ -26,7 +26,7 @@ export function CaseHeader({ result }: { result: AnalysisResult }) {
 
           <h1 className="sr-only">분석 결과</h1>
           <p className="mt-4 text-xs font-bold text-muted-foreground">{'🔎 메시지 핵심'}</p>
-          <p className="mt-1 text-pretty text-lg leading-snug font-extrabold sm:text-xl">{result.core}</p>
+          <p className="mt-1 text-pretty font-serif text-lg leading-snug font-black sm:text-xl">{result.core}</p>
 
           <blockquote className="mt-4 rounded-2xl rounded-bl-sm border border-border bg-background px-4 py-3 text-sm leading-relaxed">
             <span className="mb-1 block text-[11px] font-semibold text-muted-foreground">

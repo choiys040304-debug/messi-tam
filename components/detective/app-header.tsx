@@ -1,6 +1,6 @@
 import { Home } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Mascot } from './mascot'
+import { CaseEmblem } from './mascot'
 
 export type Step = 'landing' | 'relation' | 'conversation' | 'analyzing' | 'result'
 
@@ -27,7 +27,7 @@ export function AppHeader({ step, onHome }: { step: Step; onHome: () => void }) 
           className="press flex items-center gap-2 rounded-full pr-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           aria-label="메시지 탐정 처음 화면으로"
         >
-          <Mascot className="size-9 ring-2 ring-white shadow-soft" />
+          <CaseEmblem className="size-9" />
           <span className="text-base font-extrabold tracking-tight">
             메시지 <span className="text-primary">탐정</span>
           </span>

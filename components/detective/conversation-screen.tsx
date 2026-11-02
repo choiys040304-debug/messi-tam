@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Mascot } from './mascot'
+import { CaseEmblem } from './mascot'
 import { MessageBubble } from './message-bubble'
 import { ScreenHeading } from './screen-heading'
 
@@ -194,7 +194,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <ScreenHeading step="STEP 2" title="대화를 입력해주세요" description="상대방과 나눈 메시지를 순서대로 추가하면 탐정이 분석해드려요." />
 
-      <section className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-lift">
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-lift">
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-lg" aria-hidden>
@@ -230,7 +230,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
         >
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <Mascot className="size-20 bg-secondary opacity-90" />
+              <CaseEmblem className="size-20 opacity-90" />
               <p className="text-sm font-semibold">아직 입력된 메시지가 없어요</p>
               <p className="text-xs text-muted-foreground">아래에서 보낸 사람을 고르고 메시지를 추가해보세요.</p>
               <Button variant="outline" size="sm" onClick={loadExample} className="press mt-1 rounded-full px-3">
