@@ -45,6 +45,11 @@ export default function RootLayout({
     <html lang="ko" className={notoSansKr.variable}>
       <head>
         <meta name="naver-site-verification" content="5e7827dc11634efe10dde48f24ad6d2090a57ad6" />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6836920470000399"
+          crossOrigin="anonymous"
+        />
       </head>
       <body className="font-sans antialiased">
         <div className="min-h-screen">
