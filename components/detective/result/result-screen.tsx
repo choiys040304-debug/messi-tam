@@ -33,7 +33,7 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
 
       {shouldShowRomanceAnalysis && result.romance && <RomanceSection romance={result.romance} />}
 
-      <ReplySection styles={result.replyStyles} isRomance={shouldShowRomanceAnalysis} />
+      <ReplySection styles={result.replyStyles} note={result.replyNote} isRomance={shouldShowRomanceAnalysis} />
 
       <VerdictCard verdict={result.verdict} />
 

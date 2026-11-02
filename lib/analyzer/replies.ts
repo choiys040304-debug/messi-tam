@@ -1,5 +1,5 @@
 import type { MessageType, RelationId, ReplyStyle } from '../types'
-import type { Entities } from './features'
+import type { Emotion, Entities } from './features'
 
 type Group = 'schedule' | 'request' | 'question' | 'info' | 'confirm' | 'talk'
 
@@ -17,7 +17,11 @@ function topic(word: string) {
   return code % 28 === 0 ? '는' : '은'
 }
 
-type Templates = Partial<Record<Group, (c: Ctx) => string[]>>
+function ifJosa(word: string) {
+  return topic(word) === '은' ? '이면' : '면'
+}
+
+type Templates =Partial<Record<Group, (c: Ctx) => string[]>>
 
 interface StyleDef {
   id: string
@@ -95,7 +99,7 @@ function buildContextReplies(relation: RelationId, group: Group, ctx: Ctx, style
   const naturalByRelation: Record<RelationId, Partial<Record<Group, string[]>>> = {
     romance: {
       schedule: [
-        `좋아! ${when}면 괜찮아. ${ctx.place ? `${ctx.place}에서 보자.` : '장소만 정하면 되고, 그때 만나자.'}`,
+        `좋아! ${when}${ifJosa(when)} 괜찮아. ${ctx.place ? `${ctx.place}에서 보자.` : '장소만 정하면 되고, 그때 만나자.'}`,
         `${when} 약속 잡는 거 좋다. ${ctx.place ? `${ctx.place}에서 뵈면 더 좋겠어.` : '어디서 만날지 정해보자.'}`,
         `응, ${when} 괜찮아. 기대돼서 더 설레네 😊`,
       ],
@@ -411,7 +415,150 @@ function buildContextReplies(relation: RelationId, group: Group, ctx: Ctx, style
   return tuned.map(tidy)
 }
 
-export function buildReplyStyles(relation: RelationId, type: MessageType, entities: Entities): ReplyStyle[] {
+export interface Tone {
+  speech: 'formal' | 'casual' | 'mixed' | 'none'
+  emotion: Emotion
+  laugh: boolean
+  emoji: boolean
+  tilde: boolean
+  short: boolean
+}
+
+type Register = 'casual' | 'polite' | 'formal'
+
+const CASUAL_RELATIONS: RelationId[] = ['romance', 'friend', 'family']
+
+function registerOf(relation: RelationId, speech: Tone['speech']): Register {
+  if (relation === 'boss' || relation === 'professor') return 'formal'
+  if (CASUAL_RELATIONS.includes(relation)) return speech === 'formal' ? 'polite' : 'casual'
+  return 'polite'
+}
+
+// 상대 메시지의 감정에 먼저 반응하는 첫마디. 답장 1·2·3번에 하나씩 붙는다.
+const OPENERS: Record<Exclude<Emotion, 'none'>, Record<Register, string[]>> = {
+  sorry: {
+    casual: ['괜찮아! 신경 쓰지 마.', '에이 괜찮아~', '전혀 괜찮아, 미안해하지 마.'],
+    polite: ['괜찮아요! 신경 쓰지 마세요.', '아니에요, 전혀 괜찮아요.', '괜찮습니다, 마음 쓰지 마세요.'],
+    formal: ['괜찮습니다.', '아닙니다, 괜찮습니다.', '전혀 괜찮습니다.'],
+  },
+  upset: {
+    casual: ['미안해, 내가 신경을 못 썼어.', '서운했겠다, 미안해.', '내가 잘못했어, 미안해.'],
+    polite: ['죄송해요, 제가 신경을 못 썼네요.', '서운하셨을 것 같아요, 죄송해요.', '제가 부족했어요, 죄송합니다.'],
+    formal: ['죄송합니다. 제가 미처 신경 쓰지 못했습니다.', '불편을 드려 죄송합니다.', '죄송합니다. 더 주의하겠습니다.'],
+  },
+  thanks: {
+    casual: ['에이 뭘~', '고맙긴! 당연하지.', '별거 아니야 ㅎㅎ'],
+    polite: ['아니에요, 별말씀을요.', '도움이 됐다니 다행이에요.', '천만에요!'],
+    formal: ['별말씀을요.', '도움이 되었다니 다행입니다.', '아닙니다. 당연히 해야 할 일입니다.'],
+  },
+  sad: {
+    casual: ['헐, 많이 힘들었겠다ㅠ', '에고, 고생 많았어.', '괜찮아? 무리하지 마.'],
+    polite: ['아이고, 많이 힘드셨겠어요.', '고생 많으셨어요.', '괜찮으세요? 무리하지 마세요.'],
+    formal: ['많이 고생하셨습니다.', '고생 많으셨습니다.', '무리하지 마시길 바랍니다.'],
+  },
+  excited: {
+    casual: ['오 대박!', '와 진짜 좋다!', '오 완전 좋은데?'],
+    polite: ['와, 정말 좋네요!', '오, 대박이에요!', '정말 잘됐네요!'],
+    formal: ['좋은 소식이네요.', '정말 잘되었습니다.', '반가운 소식입니다.'],
+  },
+}
+
+const EMOTION_EMOJI: Record<Emotion, string> = {
+  sorry: '🙂',
+  upset: '',
+  thanks: '😊',
+  sad: '🫂',
+  excited: '🎉',
+  none: '😊',
+}
+
+const POLITE_WORDS: [RegExp, string][] = [
+  [/^응(?=[,!.\s])/, '네'],
+  [/^그래(?=[,!.\s])/, '네'],
+  [/^오케이(?=[,!.\s])/, '좋아요'],
+  [/좋다,/g, '좋네요,'],
+  [/(^|\s)나도/g, '$1저도'],
+  [/(^|\s)내가/g, '$1제가'],
+  [/(^|\s)나한테/g, '$1저한테'],
+  [/(^|\s)내 /g, '$1제 '],
+  [/(^|\s)네 말/g, '$1그 말'],
+]
+
+const POLITE_ENDINGS: [RegExp, string][] = [
+  [/해보자$/, '해봐요'],
+  [/보자$/, '봐요'],
+  [/하자$/, '해요'],
+  [/가자$/, '가요'],
+  [/만나자$/, '만나요'],
+  [/겠다$/, '겠어요'],
+  [/좋다$/, '좋아요'],
+  [/구나$/, '군요'],
+  [/줘$/, '주세요'],
+  [/지$/, '죠'],
+  [/거야$/, '거예요'],
+  [/이야$/, '이에요'],
+  [/(어|아|여|워|와|게|네|돼|해|봐|까)$/, '$1요'],
+]
+
+function politeWord(word: string) {
+  if (/(요|니다)$/.test(word)) return word
+  const rule = POLITE_ENDINGS.find(([p]) => p.test(word))
+  return rule ? word.replace(rule[0], rule[1]) : word
+}
+
+// 반말 템플릿을 해요체로 바꾼다. 친구·연인·가족인데 상대가 존댓말을 쓰는 경우에 쓴다.
+function toPolite(text: string) {
+  let out = text.replace(/^[가-힣]+(?=,)/, politeWord)
+  for (const [p, r] of POLITE_WORDS) out = out.replace(p, r)
+  return out.replace(/[가-힣]+(?=\s*(?:[.!?~]|ㅋ|\p{Extended_Pictographic}|$))/gu, politeWord)
+}
+
+function firstSentence(text: string) {
+  return text.match(/^.*?[.!?~](?=\s|$)/)?.[0] ?? text
+}
+
+const HAS_EXPRESSION = /(ㅋ|ㅎㅎ|ㅠ|~|\p{Extended_Pictographic})/u
+
+function applyTone(text: string, index: number, relation: RelationId, group: Group, tone: Tone) {
+  const register = registerOf(relation, tone.speech)
+  let body = register === 'polite' && CASUAL_RELATIONS.includes(relation) ? toPolite(text) : text
+  if (tone.short && register !== 'formal') body = firstSentence(body)
+
+  const opener = tone.emotion === 'none' ? '' : OPENERS[tone.emotion][register][index % 3]
+  // 용건 없이 감정만 전한 메시지(고마워, 힘들다 등)에는 감정에 반응하는 말만 한다.
+  const emotionOnly = opener && (group === 'info' || group === 'talk')
+  let out = emotionOnly ? opener : opener ? `${opener} ${body}` : body
+  if (register === 'formal' || HAS_EXPRESSION.test(out.slice(-4))) return out
+
+  const gloomy = tone.emotion === 'sad' || tone.emotion === 'upset'
+  if (tone.laugh && !gloomy) out = `${out.replace(/\.$/, '')} ${register === 'casual' ? 'ㅋㅋ' : 'ㅎㅎ'}`
+  else if (tone.emoji && EMOTION_EMOJI[tone.emotion]) out = `${out} ${EMOTION_EMOJI[tone.emotion]}`
+  else if (tone.tilde) out = out.replace(/\.$/, '~')
+  return out
+}
+
+const EMOTION_LABEL: Record<Exclude<Emotion, 'none'>, string> = {
+  sorry: '미안해하는 마음',
+  upset: '서운한 기색',
+  thanks: '고마운 마음',
+  sad: '힘든 기색',
+  excited: '신난 분위기',
+}
+
+export function describeTone(relation: RelationId, tone: Tone): string {
+  const register = registerOf(relation, tone.speech)
+  const parts = [
+    tone.emotion !== 'none' ? EMOTION_LABEL[tone.emotion] : '',
+    register === 'polite' && CASUAL_RELATIONS.includes(relation) ? '존댓말' : '',
+    register !== 'formal' && tone.laugh ? '웃음 표현' : '',
+    register !== 'formal' && tone.emoji ? '이모지' : '',
+    register !== 'formal' && tone.tilde ? '물결(~)' : '',
+    register !== 'formal' && tone.short ? '짧은 말투' : '',
+  ].filter(Boolean)
+  return parts.length ? `상대방의 ${parts.join('·')}에 맞춰 답장을 다듬었어요.` : ''
+}
+
+export function buildReplyStyles(relation: RelationId, type: MessageType, entities: Entities, tone: Tone): ReplyStyle[] {
   const ctx: Ctx = {
     at: entities.when ? `${entities.when}에 ` : '그때 ',
     when: entities.when || '그때',
@@ -431,7 +578,7 @@ export function buildReplyStyles(relation: RelationId, type: MessageType, entiti
       id: style.id,
       emoji: style.emoji,
       label: style.label,
-      replies: finalReplies,
+      replies: finalReplies.map((reply, i) => tidy(applyTone(reply, i, relation, group, tone))),
     }
   })
 }

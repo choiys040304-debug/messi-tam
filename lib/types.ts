@@ -93,6 +93,8 @@ export interface AnalysisResult {
   cluesTitle: string
   clues: Clue[]
   replyStyles: ReplyStyle[]
+  /** 상대 말투에 맞춰 답장을 어떻게 다듬었는지. 비어 있으면 기본 안내를 보여준다. */
+  replyNote?: string
   romance?: RomanceAnalysis
   verdict: string
   highlights: { label: string; value: string }[]
