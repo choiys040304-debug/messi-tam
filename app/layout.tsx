@@ -3,9 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import { Noto_Sans_KR } from 'next/font/google'
 import { Toaster } from 'sonner'
 import { SiteFooter } from '@/components/site-footer'
+import { HOME_DESCRIPTION, HOME_TITLE, OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.msgcase.kr'
 
 const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
@@ -15,10 +14,32 @@ const notoSansKr = Noto_Sans_KR({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: '메시지 탐정 — 이 메시지, 대체 무슨 뜻일까?',
-  description: '관계를 선택하고 메시지를 분석해보세요. 말투, 메시지 유형, 대화 흐름을 분석하고 관계에 맞는 답장을 추천해드려요.',
-  generator: 'v0.app',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: HOME_TITLE,
+    // 하위 페이지 제목 뒤에 사이트 이름을 붙인다
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: HOME_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: 'website',
+    locale: 'ko_KR',
+    siteName: SITE_NAME,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
+  robots: { index: true, follow: true },
+  alternates: {
+    types: { 'application/rss+xml': [{ url: '/rss.xml', title: SITE_NAME }] },
+  },
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },

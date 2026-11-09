@@ -1,11 +1,13 @@
-import { ArrowRight, FileSearch, MessageCircleHeart, Share2 } from 'lucide-react'
+import { ArrowRight, FileSearch, ImageUp, MessageCircleHeart } from 'lucide-react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { GUIDES } from '@/lib/guides'
 import { Mascot } from './mascot'
 
 const FEATURES = [
   { icon: FileSearch, title: '관계별 맞춤 분석', text: '교수님부터 중고거래까지, 관계에 맞는 기준으로 살펴봐요.' },
   { icon: MessageCircleHeart, title: '답장 3가지 추천', text: '상황에 맞는 말투로 바로 복사할 수 있는 답장을 드려요.' },
-  { icon: Share2, title: '사건 결과 카드', text: '분석 결과를 예쁜 카드로 만들어 친구에게 공유해요.' },
+  { icon: ImageUp, title: '캡처본 자동 인식', text: '대화 캡처를 올리면 말풍선만 읽어 상대와 나를 구분해요.' },
 ]
 
 export function LandingScreen({ onStart }: { onStart: () => void }) {
@@ -22,7 +24,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             <span className="block bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">{'대체 무슨 뜻일까?'}</span>
           </h1>
           <p className="mt-4 text-pretty text-base text-muted-foreground sm:text-lg">
-            관계를 선택하고 메시지를 분석해보세요.
+            카톡·문자 답장이 고민될 때, 받은 메시지를 분석하고 관계에 맞는 답장을 추천해드려요.
           </p>
           <Button size="xl" onClick={onStart} className="press mt-8 h-14 px-8 text-lg shadow-lift hover:bg-primary/90">
             메시지 분석하기
@@ -38,7 +40,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
               <span className="absolute -top-3 left-6 rounded-md bg-primary px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-primary-foreground">
                 CASE FILE
               </span>
-              <Mascot priority className="size-44 animate-float-soft bg-secondary sm:size-52" />
+              <Mascot priority alt="돋보기를 든 메시지 탐정 캐릭터" className="size-44 animate-float-soft bg-secondary sm:size-52" />
               <div className="mt-5 w-full space-y-2" aria-hidden>
                 <div className="h-2 w-3/4 rounded-full bg-muted" />
                 <div className="h-2 w-1/2 rounded-full bg-muted" />
@@ -78,6 +80,30 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
           </div>
         ))}
+      </section>
+
+      <section aria-labelledby="guide-heading">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h2 id="guide-heading" className="text-xl font-extrabold tracking-tight">
+            상황별 답장 가이드
+          </h2>
+          <Link href="/guide" className="shrink-0 text-xs font-bold text-primary hover:underline">
+            전체 보기
+          </Link>
+        </div>
+        <ul className="flex flex-wrap gap-2">
+          {GUIDES.map((guide) => (
+            <li key={guide.slug}>
+              <Link
+                href={`/guide/${guide.slug}`}
+                className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-sm font-semibold shadow-soft hover:border-primary/30"
+              >
+                <span aria-hidden>{guide.emoji}</span>
+                {guide.h1}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )

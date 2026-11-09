@@ -1,21 +1,30 @@
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.msgcase.kr'
+import { GUIDES } from '@/lib/guides'
+import { HOME_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/seo'
+
+const escapeXml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
 export async function GET() {
-  const now = new Date().toUTCString()
+  const items = GUIDES.map(
+    (guide) => `    <item>
+      <title>${escapeXml(guide.h1)}</title>
+      <link>${SITE_URL}/guide/${guide.slug}</link>
+      <guid>${SITE_URL}/guide/${guide.slug}</guid>
+      <description>${escapeXml(guide.description)}</description>
+      <pubDate>${new Date(guide.updated).toUTCString()}</pubDate>
+    </item>`,
+  ).join('\n')
+
+  const lastBuild = GUIDES.map((g) => g.updated).sort().at(-1) ?? '2026-11-09'
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>메시지 탐정</title>
-    <link>${siteUrl}</link>
-    <description>관계를 선택하고 메시지를 분석해보세요. 말투, 메시지 유형, 대화 흐름을 분석하고 관계에 맞는 답장을 추천해드려요.</description>
+    <title>${SITE_NAME}</title>
+    <link>${SITE_URL}/</link>
+    <description>${escapeXml(HOME_DESCRIPTION)}</description>
     <language>ko-kr</language>
-    <lastBuildDate>${now}</lastBuildDate>
-    <item>
-      <title>메시지 탐정</title>
-      <link>${siteUrl}/</link>
-      <description>메시지의 의미를 분석하고, 관계에 맞는 답장을 추천받아보세요.</description>
-      <pubDate>${now}</pubDate>
-    </item>
+    <lastBuildDate>${new Date(lastBuild).toUTCString()}</lastBuildDate>
+${items}
   </channel>
 </rss>`
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 const footerLinks = [
   { href: '/', label: '홈' },
+  { href: '/guide', label: '답장 가이드' },
   { href: '/rss.xml', label: 'RSS' },
   { href: '/sitemap.xml', label: '사이트맵' },
 ]

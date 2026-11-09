@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { analyzeConversation } from '@/lib/analyzer'
+import { RELATIONS } from '@/lib/relations'
 import type { AnalysisResult, ChatMessage, SelectedRelation } from '@/lib/types'
 import { AppHeader, type Step } from './app-header'
 import { LandingScreen } from './landing-screen'
@@ -18,6 +19,16 @@ export function DetectiveApp() {
   const [relation, setRelation] = useState<SelectedRelation | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [result, setResult] = useState<AnalysisResult | null>(null)
+
+  // 가이드 페이지의 '/?relation=boss' 같은 링크로 들어오면 관계를 미리 선택하고 대화 입력부터 시작한다.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('relation')
+    const option = RELATIONS.find((r) => r.id === id && r.id !== 'custom')
+    if (!option) return
+    setRelation({ id: option.id, emoji: option.emoji, label: option.label })
+    setStep('conversation')
+    window.history.replaceState(null, '', window.location.pathname)
+  }, [])
 
   const go = (next: Step) => {
     setStep(next)
