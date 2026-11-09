@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Noto_Sans_KR } from 'next/font/google'
 import { Toaster } from 'sonner'
 import { SiteFooter } from '@/components/site-footer'
-import { HOME_DESCRIPTION, HOME_TITLE, OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/seo'
+import { HOME_DESCRIPTION, HOME_TITLE, OG_IMAGE, SEARCH_SITE_NAME, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
 
 const notoSansKr = Noto_Sans_KR({
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'ko_KR',
-    siteName: SITE_NAME,
+    siteName: SEARCH_SITE_NAME,
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     images: [OG_IMAGE],

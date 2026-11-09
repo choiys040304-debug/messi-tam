@@ -3,6 +3,8 @@ import type { Metadata } from 'next'
 /** 운영 도메인. msgcase.kr → www.msgcase.kr 로 리다이렉트되므로 www 주소를 대표 주소로 쓴다. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.msgcase.kr').replace(/\/$/, '')
 export const SITE_NAME = '메시지 탐정'
+/** 검색 결과·SNS 공유에 표시될 사이트 이름 (og:site_name, WebSite 구조화 데이터) */
+export const SEARCH_SITE_NAME = '메시지 탐정 - 카톡 답장 추천'
 
 export const HOME_TITLE = '카톡 답장 추천 · 문자 답장 고민 해결 | 메시지 탐정'
 export const HOME_DESCRIPTION =
@@ -37,7 +39,7 @@ export function pageMetadata({ title, description, path, type = 'website' }: Pag
     openGraph: {
       type,
       locale: 'ko_KR',
-      siteName: SITE_NAME,
+      siteName: SEARCH_SITE_NAME,
       url: path,
       title: fullTitle,
       description,
