@@ -124,6 +124,37 @@ const EMOTIONS: [Exclude<Emotion, 'none'>, RegExp][] = [
   ['excited', /(대박|최고|신나|짱|미쳤|합격|성공|드디어|!{2,})/],
 ]
 
+/**
+ * 자주 오는 일상 메시지. 유형(질문/일정 등)만으로는 어색한 답장이 나와서
+ * 이런 메시지는 상황에 딱 맞는 답장을 따로 쓴다.
+ */
+export type Intent =
+  | 'decline' // 상대가 거절·불가를 알림 ("미안 그날 안 될 것 같아")
+  | 'goodnight' // "잘 자"
+  | 'awake' // "자?"
+  | 'arrive' // "거의 다 왔어", "출발했어"
+  | 'meal' // "밥 먹었어?"
+  | 'whatDoing' // "뭐 해?"
+  | 'howDay' // "오늘 어땠어?"
+  | 'whatEat' // "뭐 먹을래?"
+  | 'greeting' // "안녕"
+  | 'yesno' // 그 밖의 예/아니오 질문
+  | 'followup' // 내가 마지막으로 보냈고 상대 답이 없음
+
+const NEGATIVE =
+  /(안\s?될\s?(것|거)\s?같|안\s?돼|안\s?되겠|못\s?(가|갈|할|하겠|만나|볼|뵐)|어려울\s?(것|거)\s?같|어렵겠|힘들\s?(것|거)\s?같|선약|일이\s?생겨|다음에\s?(보자|하자|봐|해|만나)|취소해야|패스)/
+
+const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup'>, RegExp][] = [
+  ['goodnight', /(잘\s?자|굿\s?나잇|굿\s?밤|좋은\s?꿈|잘\s?주무|안녕히\s?주무|편히\s?쉬세요)/],
+  ['awake', /^(혹시\s?)?(자|자니|자나|안\s?자|자고\s?있어|주무세요|주무시나요)\s*[?？]*$/],
+  ['arrive', /(거의\s?다\s?(왔|와)|도착(했|함|해)|출발(했|함)|가는\s?중|가고\s?있어|곧\s?도착|조금\s?늦을)/],
+  ['meal', /(밥\s?(은|먹었|먹음|먹었어|드셨)|식사\s?(는|하셨|했)|(점심|저녁|아침)\s?(은|먹었|드셨))/],
+  ['whatDoing', /((뭐|머|모)\s?해\s*[?？~!.ㅎㅋ]*$|뭐\s?하고\s?있|뭐\s?하는\s?중|뭐\s?하세요|뭐\s?하고\s?계)/],
+  ['howDay', /((오늘|하루)\s?(하루\s?)?(어땠|어때|어떠셨|잘\s?보냈)|(오늘|주말에?|어제)\s?뭐\s?했)/],
+  ['whatEat', /(뭐\s?(먹을래|먹고\s?싶|먹지|먹을까|드실래|드시고\s?싶))/],
+  ['greeting', /^(안녕|안뇽|하이|ㅎㅇ|hi|hello|안녕하세요|좋은\s?아침)[\s!~.ㅎㅋ^]*$/i],
+]
+
 function detectEmotion(texts: string[]): Emotion {
   for (const text of texts.slice(-2).reverse()) {
     const hit = EMOTIONS.find(([, pattern]) => pattern.test(text))
@@ -150,9 +181,15 @@ export function isUnclear(text: string): boolean {
   return hangul === 0
 }
 
+// 일정 조율 판단: 약속을 잡는 말(볼래, 시간 돼?, 3시 등)은 강하게, 날짜만 나온 경우(오늘, 내일, 회의)는 약하게 본다.
+const SCHEDULE_STRONG =
+  /(만나|보자|볼래|볼까|봐요|뵙|뵐|약속|몇\s?시|언제\s?(시간|돼|되|괜찮|가능|볼|만날)|시간\s?(괜찮|돼|되|있|나|가능)|\d{1,2}\s?시|\d{1,2}:\d{2}|스케줄)/g
+const SCHEDULE_WEAK =
+  /(오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일|오전|오후|저녁|점심|아침|일정|미팅|회의)/g
+
 const TYPE_PRIORITY: MessageType[] = ['일정 조율', '요청', '질문', '대화 이어가기', '확인·동의', '정보 전달']
 
-function scoreTypes(focus: string, earlier: string[]) {
+function scoreTypes(turn: string[], earlier: string[]) {
   const scores: Record<MessageType, number> = {
     '정보 전달': 0.5,
     질문: 0,
@@ -171,9 +208,10 @@ function scoreTypes(focus: string, earlier: string[]) {
   }
 
   const apply = (text: string, weight: number) => {
-    const sched = matches(text, PATTERNS.schedule)
-    scores['일정 조율'] += sched.length * 2 * weight
-    evidence['일정 조율'].push(...sched)
+    const strong = matches(text, SCHEDULE_STRONG)
+    const weak = matches(text, SCHEDULE_WEAK)
+    scores['일정 조율'] += (strong.length * 2 + (strong.length ? weak.length * 0.75 : weak.length * 0.5)) * weight
+    evidence['일정 조율'].push(...strong, ...weak)
 
     const req = matches(text, PATTERNS.request)
     scores['요청'] += req.length * 2.5 * weight
@@ -202,8 +240,9 @@ function scoreTypes(focus: string, earlier: string[]) {
     if (text.length > 30 && !isQuestion(text)) scores['정보 전달'] += 1 * weight
   }
 
-  apply(focus, 1)
-  earlier.slice(-3).forEach((t) => apply(t, 0.35))
+  // 상대가 연달아 보낸 메시지(마지막 턴)를 모두 보고, 그 전 대화는 약하게 반영한다.
+  turn.forEach((t, i) => apply(t, i === turn.length - 1 ? 1 : 0.75))
+  earlier.slice(-3).forEach((t) => apply(t, 0.3))
 
   let best: MessageType = '정보 전달'
   for (const type of TYPE_PRIORITY) {
@@ -231,7 +270,51 @@ export function extractFeatures(messages: ChatMessage[]) {
 
   const questionCount = baseTexts.filter(isQuestion).length
   const lastSender = cleaned[cleaned.length - 1]?.sender ?? 'them'
-  const typeInfo = scoreTypes(focus, baseTexts.slice(0, -1))
+
+  // 마지막 턴: 내가 마지막으로 보낸 메시지 이후 상대가 연달아 보낸 메시지들
+  const lastMeIndex = cleaned.map((m) => m.sender).lastIndexOf('me')
+  const lastThemIndex = cleaned.map((m) => m.sender).lastIndexOf('them')
+  let turnStart = lastThemIndex
+  while (turnStart > 0 && cleaned[turnStart - 1].sender === 'them') turnStart--
+  const turn = onlyMine
+    ? baseTexts.slice(-1)
+    : lastThemIndex >= 0
+      ? cleaned.slice(turnStart, lastThemIndex + 1).map((m) => m.text)
+      : []
+  const earlierTexts = onlyMine
+    ? baseTexts.slice(0, -1)
+    : cleaned
+        .slice(0, Math.max(0, turnStart))
+        .filter((m) => m.sender === 'them')
+        .map((m) => m.text)
+  // 상대 턴 바로 앞에 내가 보낸 메시지 (상대 메시지가 이것에 대한 대답일 수 있다)
+  const myPrev = !onlyMine && turnStart > 0 && cleaned[turnStart - 1].sender === 'me' ? cleaned[turnStart - 1].text : ''
+  const waiting = !onlyMine && lastSender === 'me' && lastMeIndex > lastThemIndex
+
+  const typeInfo = scoreTypes(turn.length ? turn : [focus], earlierTexts)
+  const turnRecent = [...turn].reverse()
+
+  let intent: Intent | null = null
+  if (waiting) intent = 'followup'
+  else {
+    const declined = turnRecent.slice(0, 2).some((t) => NEGATIVE.test(t) && !isQuestion(t))
+    if (declined && (myPrev ? isQuestion(myPrev) || matches(myPrev, PATTERNS.schedule).length > 0 || matches(myPrev, PATTERNS.request).length > 0 : true)) {
+      intent = 'decline'
+    } else {
+      for (const t of turnRecent) {
+        const hit = INTENT_PATTERNS.find(([, re]) => re.test(t.trim()))
+        if (hit) {
+          intent = hit[0]
+          break
+        }
+      }
+    }
+    if (!intent && typeInfo.type === '질문' && !PATTERNS.questionWord.test(focus)) intent = 'yesno'
+  }
+  // 내가 물어본 것에 상대가 "응/좋아"로 답했다면 확인·동의 흐름
+  const answeredMyQuestion = !!myPrev && isQuestion(myPrev) && turn.every((t) => !isQuestion(t))
+  const messageType: MessageType =
+    answeredMyQuestion && turn.some((t) => PATTERNS.confirm.test(t.trim())) ? '확인·동의' : typeInfo.type
 
   return {
     messages: cleaned,
@@ -253,7 +336,8 @@ export function extractFeatures(messages: ChatMessage[]) {
     questionMarkCount: (joined.match(/[?？]/g) ?? []).length,
     tildeCount: (joined.match(/~/g) ?? []).length,
     speech: speechLevel(baseTexts),
-    emotion: detectEmotion(baseTexts),
+    // 감정은 지금 답해야 하는 마지막 턴에서만 본다 (예전 메시지의 '고마워'에 다시 반응하지 않도록)
+    emotion: waiting ? ('none' as Emotion) : detectEmotion(turn.length ? turn : baseTexts),
     unclear: isUnclear(focus),
     mySpeech: speechLevel(meTexts),
     lastSender,
@@ -263,7 +347,11 @@ export function extractFeatures(messages: ChatMessage[]) {
     hasQuestion: questionCount > 0,
     hasInfo: matches(joined, PATTERNS.info).length > 0 || baseTexts.some((t) => t.length > 25 && !isQuestion(t)),
     entities: extractEntities(cleaned.map((m) => m.text)),
-    messageType: typeInfo.type,
+    messageType,
+    turn,
+    myPrev,
+    waiting,
+    intent,
     typeEvidence: typeInfo.evidence,
   }
 }

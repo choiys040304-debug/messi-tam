@@ -1,8 +1,14 @@
+import { detectBubbles, prepareBubbleCrop, type RGBAImage } from './chat-bubbles'
 import type { Sender } from './types'
 
 /**
  * 채팅 캡처본에서 "말풍선 안의 대화"만 뽑아내고, 말풍선 위치/색으로 보낸 사람을 구분한다.
  *
+ * 기본 방식 (parseByBubbles):
+ *   말풍선을 색으로 먼저 찾고(chat-bubbles.ts), 말풍선마다 잘라서 흰 바탕 검은 글자로 정리한 뒤 하나씩 OCR 한다.
+ *   보낸 사람은 말풍선 위치·색으로 정해지고, 말풍선 밖 글자(시간·읽음 숫자·이름)는 아예 읽지 않는다.
+ *
+ * 말풍선을 못 찾았을 때의 대체 방식 (화면 전체 OCR):
  * 1. Tesseract로 단어 단위 OCR (bbox 포함)
  * 2. 캔버스 픽셀로 채팅 배경색을 구하고, 각 단어 주변 색이 배경과 다르면 말풍선 안 글자로 판단
  *    → 보낸 시간, 읽음 숫자, 이름, 날짜 구분선 등 배경 위에 떠 있는 글자는 버린다.
@@ -37,8 +43,15 @@ interface TesseractData {
   blocks?: Array<{ paragraphs?: Array<{ lines?: OcrLine[] }> }> | null
 }
 
+interface TesseractWorker {
+  setParameters: (params: Record<string, string>) => Promise<unknown>
+  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string; confidence: number } }>
+  terminate: () => Promise<unknown>
+}
+
 interface TesseractLib {
   recognize: (image: Blob | File | HTMLCanvasElement, lang: string, options?: Record<string, unknown>) => Promise<{ data: TesseractData }>
+  createWorker: (langs: string, oem?: number, options?: Record<string, unknown>) => Promise<TesseractWorker>
 }
 
 export interface ParsedChatMessage {
@@ -241,16 +254,105 @@ function unionBox(words: OcrWord[]): BBox {
   }
 }
 
-async function fileToPixels(file: Blob) {
+/** 원본 해상도 픽셀과, 말풍선 탐지용으로 줄인 픽셀 */
+async function loadImage(file: Blob) {
   const bitmap = await createImageBitmap(file)
+  const draw = (w: number, h: number) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) throw new Error('이미지를 처리하지 못했어요.')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bitmap, 0, 0, w, h)
+    return ctx.getImageData(0, 0, w, h)
+  }
+  try {
+    const full = draw(bitmap.width, bitmap.height)
+    const ratio = Math.min(1, DETECT_WIDTH / bitmap.width)
+    const small = ratio < 1 ? draw(Math.round(bitmap.width * ratio), Math.round(bitmap.height * ratio)) : full
+    return { full, small, ratio }
+  } finally {
+    bitmap.close()
+  }
+}
+
+const DETECT_WIDTH = 540
+
+function toCanvas(img: RGBAImage) {
   const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width
-  canvas.height = bitmap.height
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  canvas.width = img.width
+  canvas.height = img.height
+  const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('이미지를 처리하지 못했어요.')
-  ctx.drawImage(bitmap, 0, 0)
-  bitmap.close()
-  return new Pixels(ctx.getImageData(0, 0, canvas.width, canvas.height))
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0)
+  return canvas
+}
+
+/** OCR 결과 다듬기: 줄바꿈 합치기, 가장자리 잡음 제거, 한 글자씩 띄어 읽힌 한글 붙이기 */
+export function cleanBubbleText(raw: string) {
+  let text = raw
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    // 한 줄짜리 말풍선이 '토\n요일'처럼 잘려 읽히면 띄어쓰기 없이 붙인다
+    .reduce((acc, line) => (!acc ? line : /(^|\s)[가-힣]$/.test(acc) ? acc + line : `${acc} ${line}`), '')
+    .replace(/[|¦‖_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-—=·.,'"`:;]+|[\s\-—=·,'"`:;]+$/g, '')
+    .trim()
+  const tokens = text.split(' ')
+  const single = tokens.filter((t) => /^[가-힣]$/.test(t)).length
+  if (tokens.length >= 3 && single / tokens.length >= 0.5) text = text.replace(/(?<=[가-힣]) (?=[가-힣])/g, '')
+  return text
+}
+
+async function parseByBubbles(
+  Tesseract: TesseractLib,
+  full: ImageData,
+  small: ImageData,
+  ratio: number,
+): Promise<ParsedChatMessage[]> {
+  const bubbles = detectBubbles(small)
+  if (!bubbles.length) return []
+
+  // 한국어 전용 모델이 한글 말풍선을 가장 정확하게 읽는다. 한글이 없는 말풍선(ok, lol 등)만 영어로 다시 읽는다.
+  const worker = await Tesseract.createWorker('kor')
+  let engWorker: TesseractWorker | null = null
+  try {
+    // 6 = 글자 덩어리 하나로 읽기 (말풍선 하나만 잘라 넣으므로 레이아웃 분석이 필요 없다)
+    const params = { tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }
+    await worker.setParameters(params)
+    // 1080px 폭 캡처 기준 2배 확대가 가장 잘 읽혔다. 작은 캡처는 더 키운다.
+    const scale = Math.min(3, Math.max(1.5, 2160 / full.width))
+    const messages: ParsedChatMessage[] = []
+    for (const b of bubbles) {
+      const rect = { x0: b.x0 / ratio, y0: b.y0 / ratio, x1: (b.x1 + 1) / ratio - 1, y1: (b.y1 + 1) / ratio - 1 }
+      const canvas = toCanvas(prepareBubbleCrop(full, rect, b.color, scale))
+      let { data } = await worker.recognize(canvas)
+      const korText = data.text.trim()
+      // 한글이 없거나, 짧은데 확신이 낮으면 영어 말풍선일 수 있다 (ok, lol 등이 '이', '아'로 읽히는 경우)
+      const maybeEnglish =
+        !!korText && ((!/[가-힣ㄱ-ㅣ]/.test(korText) && data.confidence < 70) || (korText.length <= 3 && data.confidence < 75))
+      if (maybeEnglish) {
+        if (!engWorker) {
+          engWorker = await Tesseract.createWorker('eng')
+          await engWorker.setParameters(params)
+        }
+        const eng = (await engWorker.recognize(canvas)).data
+        if (eng.text.trim() && eng.confidence > data.confidence) data = eng
+      }
+      if (data.confidence < 20) continue // 프로필 사진처럼 글자가 없는 영역
+      const text = cleanText(cleanBubbleText(data.text))
+      if (isNoiseText(text)) continue
+      messages.push({ sender: b.sender, text })
+    }
+    return messages
+  } finally {
+    await worker.terminate()
+    await engWorker?.terminate()
+  }
 }
 
 function sideOf(left: number, right: number, width: number): Sender {
@@ -379,7 +481,13 @@ function fallbackParse(width: number, ocrLines: OcrLine[]): ParsedChatMessage[] 
 }
 
 export async function parseChatScreenshot(file: File): Promise<ParsedChatMessage[]> {
-  const [Tesseract, px] = await Promise.all([loadTesseract(), fileToPixels(file)])
+  const [Tesseract, { full, small, ratio }] = await Promise.all([loadTesseract(), loadImage(file)])
+
+  const fromBubbles = await parseByBubbles(Tesseract, full, small, ratio).catch(() => [])
+  if (fromBubbles.length) return fromBubbles
+
+  // 말풍선을 못 찾은 경우: 화면 전체를 읽고 글자 주변 색으로 말풍선 글자를 고른다
+  const px = new Pixels(full)
   const { data } = await Tesseract.recognize(file, 'kor+eng')
   const ocrLines = extractLines(data).filter((l) => l.bbox && l.text?.trim())
 

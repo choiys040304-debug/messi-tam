@@ -558,7 +558,7 @@ export function ruleBasedAnalyze({ relation, messages }: AnalysisInput): Analysi
     cluesTitle: title,
     clues,
     report: buildReport(relation.id, f),
-    replyStyles: f.unclear ? [] : buildReplyStyles(relation.id, f.messageType, f.entities, tone),
+    replyStyles: f.unclear ? [] : buildReplyStyles(relation.id, f.messageType, f.entities, tone, f.intent),
     replyNote: f.unclear ? '' : describeTone(relation.id, tone),
     romance,
     verdict: buildVerdict(relation.id, f),
