@@ -7,55 +7,10 @@ import { Button } from '@/components/ui/button'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { parseChatScreenshot } from '@/lib/chat-ocr'
 import { Mascot } from './mascot'
 import { MessageBubble } from './message-bubble'
 import { ScreenHeading } from './screen-heading'
-
-async function loadTesseract() {
-  const globalWithTesseract = globalThis as typeof globalThis & {
-    Tesseract?: {
-      recognize: (file: Blob | File, lang: string, options?: Record<string, unknown>) => Promise<{ data: { text: string } }>
-    }
-  }
-
-  if (globalWithTesseract.Tesseract) {
-    return globalWithTesseract.Tesseract
-  }
-
-  const existingScript = document.querySelector<HTMLScriptElement>('script[data-ocr-loader="tesseract"]')
-  if (existingScript) {
-    if (existingScript.dataset.loaded === 'true' || globalWithTesseract.Tesseract) {
-      if (!globalWithTesseract.Tesseract) {
-        throw new Error('OCR 라이브러리를 초기화하지 못했어요.')
-      }
-      return globalWithTesseract.Tesseract
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      existingScript.addEventListener('load', () => resolve(), { once: true })
-      existingScript.addEventListener('error', () => reject(new Error('OCR 라이브러리 로딩에 실패했어요.')), { once: true })
-    })
-  } else {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
-      script.async = true
-      script.dataset.ocrLoader = 'tesseract'
-      script.onload = () => {
-        script.dataset.loaded = 'true'
-        resolve()
-      }
-      script.onerror = () => reject(new Error('OCR 라이브러리 로딩에 실패했어요.'))
-      document.head.appendChild(script)
-    })
-  }
-
-  if (!globalWithTesseract.Tesseract) {
-    throw new Error('OCR 라이브러리를 초기화하지 못했어요.')
-  }
-
-  return globalWithTesseract.Tesseract
-}
 
 export const MAX_MESSAGES = 30
 export const MAX_LENGTH = 500
@@ -141,29 +96,19 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     setError('')
 
     try {
-      const TesseractLib = await loadTesseract()
-      const result = await TesseractLib.recognize(file, 'kor+eng')
-      const lines = result.data.text
-        .replace(/\r/g, '')
-        .split(/\n+/)
-        .map((line) => line.replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
+      const parsed = await parseChatScreenshot(file)
 
-      if (!lines.length) {
-        throw new Error('이미지에서 읽을 수 있는 텍스트가 없어요. 다른 캡처본을 넣어보세요.')
+      if (!parsed.length) {
+        throw new Error('캡처본에서 말풍선 대화를 찾지 못했어요. 대화 부분이 잘 보이게 다시 캡처해보세요.')
       }
 
       const limit = Math.max(0, MAX_MESSAGES - messages.length)
-      const selected = lines.slice(0, limit)
-      const nextMessages = selected.map((line, index) => ({
-        id: newId(),
-        sender: index % 2 === 0 ? sender : sender === 'them' ? 'me' : 'them',
-        text: line,
-      }))
+      const nextMessages: ChatMessage[] = parsed.slice(0, limit).map((m) => ({ id: newId(), sender: m.sender, text: m.text }))
 
       onChange([...messages, ...nextMessages])
-      setSender((s) => (s === 'them' ? 'me' : 'them'))
-      toast.success(`캡처본에서 ${nextMessages.length}개의 문장을 불러왔어요.`)
+      const lastSender = nextMessages[nextMessages.length - 1]?.sender
+      if (lastSender) setSender(lastSender === 'them' ? 'me' : 'them')
+      toast.success(`캡처본에서 ${nextMessages.length}개의 메시지를 불러왔어요. 보낸 사람이 다르면 말풍선을 눌러 바꿔주세요.`)
       inputRef.current?.focus()
     } catch (caughtError) {
       const message = caughtError instanceof Error ? caughtError.message : '캡처본을 읽는 중 문제가 발생했어요.'
@@ -334,7 +279,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
             </div>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 캡처본을 올리면 OCR로 텍스트를 읽어 추가해줘요'}
+            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 캡처본을 올리면 말풍선 대화만 읽어서 상대/나를 구분해 추가해줘요'}
           </p>
         </div>
       </section>
