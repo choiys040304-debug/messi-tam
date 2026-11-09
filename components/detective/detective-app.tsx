@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { analyzeConversation } from '@/lib/analyzer'
 import { RELATIONS } from '@/lib/relations'
@@ -13,6 +13,31 @@ import { AnalyzingScreen } from './analyzing-screen'
 import { ResultScreen } from './result/result-screen'
 
 const MIN_ANALYZING_MS = 1800
+const DRAFT_KEY = 'msgcase:draft'
+
+interface Draft {
+  relation: SelectedRelation | null
+  messages: ChatMessage[]
+}
+
+/** 새로고침해도 입력한 대화가 남도록 이 탭에만(sessionStorage) 저장한다. 서버로는 보내지 않는다. */
+function loadDraft(): Draft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    return raw ? (JSON.parse(raw) as Draft) : null
+  } catch {
+    return null
+  }
+}
+
+function saveDraft(draft: Draft) {
+  try {
+    if (!draft.relation && !draft.messages.length) sessionStorage.removeItem(DRAFT_KEY)
+    else sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    // 저장 공간을 쓸 수 없는 환경(사생활 보호 모드 등)에서는 저장하지 않는다
+  }
+}
 
 export function DetectiveApp() {
   const [step, setStep] = useState<Step>('landing')
@@ -20,18 +45,58 @@ export function DetectiveApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [result, setResult] = useState<AnalysisResult | null>(null)
 
-  // 가이드 페이지의 '/?relation=boss' 같은 링크로 들어오면 관계를 미리 선택하고 대화 입력부터 시작한다.
+  const [restored, setRestored] = useState(false)
+
   useEffect(() => {
+    // 가이드 페이지의 '/?relation=boss' 같은 링크로 들어오면 관계를 미리 선택하고 대화 입력부터 시작한다.
     const id = new URLSearchParams(window.location.search).get('relation')
     const option = RELATIONS.find((r) => r.id === id && r.id !== 'custom')
-    if (!option) return
-    setRelation({ id: option.id, emoji: option.emoji, label: option.label })
-    setStep('conversation')
-    window.history.replaceState(null, '', window.location.pathname)
+    let initial: Step = 'landing'
+    if (option) {
+      setRelation({ id: option.id, emoji: option.emoji, label: option.label })
+      initial = 'conversation'
+    } else {
+      // 새로고침 전에 입력하던 대화가 있으면 이어서 보여준다
+      const draft = loadDraft()
+      if (draft?.relation) {
+        setRelation(draft.relation)
+        setMessages(draft.messages ?? [])
+        initial = 'conversation'
+      }
+    }
+    setStep(initial)
+    window.history.replaceState({ step: initial }, '', window.location.pathname)
+    setRestored(true)
   }, [])
 
-  const go = (next: Step) => {
+  useEffect(() => {
+    if (restored) saveDraft({ relation, messages })
+  }, [restored, relation, messages])
+
+  // 브라우저·휴대폰의 뒤로 가기로 이전 단계로 돌아간다 (사이트를 벗어나 입력이 사라지지 않도록)
+  const stateRef = useRef({ relation, result })
+  useEffect(() => {
+    stateRef.current = { relation, result }
+  })
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const wanted = (e.state?.step as Step | undefined) ?? 'landing'
+      const { relation: r, result: res } = stateRef.current
+      let next: Step = wanted
+      if (wanted === 'analyzing') next = 'conversation'
+      if (next === 'result' && !res) next = 'conversation'
+      if ((next === 'conversation' || next === 'result') && !r) next = 'relation'
+      setStep(next)
+      window.scrollTo({ top: 0 })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const go = (next: Step, { replace = false } = {}) => {
     setStep(next)
+    if (replace) window.history.replaceState({ step: next }, '')
+    else window.history.pushState({ step: next }, '')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -56,10 +121,11 @@ export function DetectiveApp() {
         new Promise((resolve) => setTimeout(resolve, MIN_ANALYZING_MS)),
       ])
       setResult(analysis)
-      go('result')
+      // 분석 중 화면은 기록에 남기지 않는다 (뒤로 가기 시 대화 입력으로)
+      go('result', { replace: true })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '분석 중 문제가 발생했어요. 다시 시도해주세요.')
-      go('conversation')
+      go('conversation', { replace: true })
     }
   }
 

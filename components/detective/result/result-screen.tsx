@@ -25,6 +25,9 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <CaseHeader result={result} />
 
+      {/* 사람들이 가장 먼저 찾는 건 답장이라 맨 위에 둔다 */}
+      <ReplySection styles={result.replyStyles} note={result.replyNote} isRomance={shouldShowRomanceAnalysis} />
+
       <ReportCard items={result.report ?? []} />
 
       <StatsGrid stats={result.stats} />
@@ -32,8 +35,6 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
       <CluesCard title={result.cluesTitle} clues={result.clues} />
 
       {shouldShowRomanceAnalysis && result.romance && <RomanceSection romance={result.romance} />}
-
-      <ReplySection styles={result.replyStyles} note={result.replyNote} isRomance={shouldShowRomanceAnalysis} />
 
       <VerdictCard verdict={result.verdict} />
 

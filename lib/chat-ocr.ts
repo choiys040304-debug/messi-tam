@@ -76,7 +76,7 @@ async function loadTesseract(): Promise<TesseractLib> {
   } else {
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script')
-      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
       script.async = true
       script.dataset.ocrLoader = 'tesseract'
       script.onload = () => {
@@ -313,9 +313,11 @@ async function parseByBubbles(
   full: ImageData,
   small: ImageData,
   ratio: number,
+  onProgress?: OcrProgress,
 ): Promise<ParsedChatMessage[]> {
   const bubbles = detectBubbles(small)
   if (!bubbles.length) return []
+  onProgress?.(0, bubbles.length)
 
   // 한국어 전용 모델이 한글 말풍선을 가장 정확하게 읽는다. 한글이 없는 말풍선(ok, lol 등)만 영어로 다시 읽는다.
   const worker = await Tesseract.createWorker('kor')
@@ -327,7 +329,8 @@ async function parseByBubbles(
     // 1080px 폭 캡처 기준 2배 확대가 가장 잘 읽혔다. 작은 캡처는 더 키운다.
     const scale = Math.min(3, Math.max(1.5, 2160 / full.width))
     const messages: ParsedChatMessage[] = []
-    for (const b of bubbles) {
+    for (const [index, b] of bubbles.entries()) {
+      if (index > 0) onProgress?.(index, bubbles.length)
       const rect = { x0: b.x0 / ratio, y0: b.y0 / ratio, x1: (b.x1 + 1) / ratio - 1, y1: (b.y1 + 1) / ratio - 1 }
       const canvas = toCanvas(prepareBubbleCrop(full, rect, b.color, scale))
       let { data } = await worker.recognize(canvas)
@@ -480,10 +483,13 @@ function fallbackParse(width: number, ocrLines: OcrLine[]): ParsedChatMessage[] 
   return messages
 }
 
-export async function parseChatScreenshot(file: File): Promise<ParsedChatMessage[]> {
+/** (읽은 말풍선 수, 전체 말풍선 수) */
+export type OcrProgress = (done: number, total: number) => void
+
+export async function parseChatScreenshot(file: File, onProgress?: OcrProgress): Promise<ParsedChatMessage[]> {
   const [Tesseract, { full, small, ratio }] = await Promise.all([loadTesseract(), loadImage(file)])
 
-  const fromBubbles = await parseByBubbles(Tesseract, full, small, ratio).catch(() => [])
+  const fromBubbles = await parseByBubbles(Tesseract, full, small, ratio, onProgress).catch(() => [])
   if (fromBubbles.length) return fromBubbles
 
   // 말풍선을 못 찾은 경우: 화면 전체를 읽고 글자 주변 색으로 말풍선 글자를 고른다
