@@ -162,7 +162,7 @@ export function DetectiveApp() {
           )}
           {step === 'analyzing' && <AnalyzingScreen />}
           {step === 'result' && result && (
-            <ResultScreen result={result} onReanalyze={() => go('conversation')} onHome={reset} />
+            <ResultScreen result={result} messages={messages} onReanalyze={() => go('conversation')} onHome={reset} />
           )}
         </div>
       </main>

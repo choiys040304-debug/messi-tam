@@ -2,22 +2,24 @@
 
 import { Home, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { AnalysisResult } from '@/lib/types'
+import type { AnalysisResult, ChatMessage } from '@/lib/types'
 import { CaseHeader } from './case-header'
 import { CluesCard } from './clues-card'
 import { ReplySection } from './reply-section'
 import { ReportCard } from './report-card'
 import { RomanceSection } from './romance-section'
+import { SlangCard } from './slang-card'
 import { StatsGrid } from './stats-grid'
 import { VerdictCard } from './verdict-card'
 
 interface Props {
   result: AnalysisResult
+  messages: ChatMessage[]
   onReanalyze: () => void
   onHome: () => void
 }
 
-export function ResultScreen({ result, onReanalyze, onHome }: Props) {
+export function ResultScreen({ result, messages, onReanalyze, onHome }: Props) {
   const isRomanceRelation = result.relation.id === 'romance'
   const shouldShowRomanceAnalysis = isRomanceRelation && result.romance !== undefined
 
@@ -27,6 +29,8 @@ export function ResultScreen({ result, onReanalyze, onHome }: Props) {
 
       {/* 사람들이 가장 먼저 찾는 건 답장이라 맨 위에 둔다 */}
       <ReplySection styles={result.replyStyles} note={result.replyNote} isRomance={shouldShowRomanceAnalysis} />
+
+      <SlangCard messages={messages} />
 
       <ReportCard items={result.report ?? []} />
 
