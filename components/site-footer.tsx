@@ -5,6 +5,7 @@ const footerLinks = [
   { href: '/guide', label: '답장 가이드' },
   { href: '/rss.xml', label: 'RSS' },
   { href: '/sitemap.xml', label: '사이트맵' },
+  { href: '/privacy', label: '개인정보처리방침' },
 ]
 
 export function SiteFooter() {

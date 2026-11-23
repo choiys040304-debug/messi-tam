@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_URL}/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 },
     { url: `${SITE_URL}/guide`, lastModified: new Date(latestGuide), changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${SITE_URL}/privacy`, lastModified: new Date('2026-11-23'), changeFrequency: 'yearly', priority: 0.3 },
     ...GUIDES.map((guide) => ({
       url: `${SITE_URL}/guide/${guide.slug}`,
       lastModified: new Date(guide.updated),
