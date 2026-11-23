@@ -138,6 +138,11 @@ export type Intent =
   | 'howDay' // "오늘 어땠어?"
   | 'whatEat' // "뭐 먹을래?"
   | 'greeting' // "안녕"
+  | 'nervous' // "내일 면접이라 떨려" — 응원이 필요함
+  | 'praise' // "오늘 수고 많았어요", "고생했어"
+  | 'nego' // 중고거래 "네고 가능할까요?"
+  | 'invite' // "점심 같이 드실래요?" (날짜·시간 없는 제안)
+  | 'doing' // "집에서 넷플 보는 중" — 지금 하는 일을 알려줌
   | 'yesno' // 그 밖의 예/아니오 질문
   | 'followup' // 내가 마지막으로 보냈고 상대 답이 없음
 
@@ -145,6 +150,16 @@ const NEGATIVE =
   /(안\s?될\s?(것|거)\s?같|안\s?돼|안\s?되겠|못\s?(가|갈|할|하겠|만나|볼|뵐)|어려울\s?(것|거)\s?같|어렵겠|힘들\s?(것|거)\s?같|선약|일이\s?생겨|다음에\s?(보자|하자|봐|해|만나)|취소해야|패스)/
 
 const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup'>, RegExp][] = [
+  [
+    'nervous',
+    /(떨려|떨린|떨리|긴장\s?(돼|된|되|이|해)|걱정\s?(돼|된|되|이야|임|이에요)|자신\s?(이\s?)?없|무서워|(내일|모레|곧|이따|오늘)\s?.{0,6}(면접|시험|발표|시합|대회|오디션|수술))/,
+  ],
+  ['praise', /(수고\s?(했|하셨|많았|많으셨|많아)|고생\s?(했|하셨|많았|많으셨|많아)|애썼|잘\s?했(어|다|네|어요|습니다))/],
+  ['nego', /(네고|에누리|에눌|깎아\s?(주|줄|드)|할인\s?(가능|되|돼))/],
+  [
+    'invite',
+    /(같이|한잔|한\s?잔).{0,12}(할래|갈래|먹을래|볼래|하실래|가실래|드실래|보실래|하실|가실|드실|어때|어떠세요|어떠신가요|할까|갈까|먹을까)/,
+  ],
   ['goodnight', /(잘\s?자|굿\s?나잇|굿\s?밤|좋은\s?꿈|잘\s?주무|안녕히\s?주무|편히\s?쉬세요)/],
   ['awake', /^(혹시\s?)?(자|자니|자나|안\s?자|자고\s?있어|주무세요|주무시나요)\s*[?？]*$/],
   ['arrive', /(거의\s?다\s?(왔|와)|도착(했|함|해)|출발(했|함)|가는\s?중|가고\s?있어|곧\s?도착|조금\s?늦을)/],
@@ -153,6 +168,10 @@ const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup'>, RegEx
   ['howDay', /((오늘|하루)\s?(하루\s?)?(어땠|어때|어떠셨|잘\s?보냈)|(오늘|주말에?|어제)\s?뭐\s?했)/],
   ['whatEat', /(뭐\s?(먹을래|먹고\s?싶|먹지|먹을까|드실래|드시고\s?싶))/],
   ['greeting', /^(안녕|안뇽|하이|ㅎㅇ|hi|hello|안녕하세요|좋은\s?아침)[\s!~.ㅎㅋ^]*$/i],
+  [
+    'doing',
+    /^(?!.*[?？]).*((하|보|먹|자|쉬|놀|씻|듣|읽|걷)는\s?중|중이야|중이에요|중임|중\s*[ㅋㅎ~!.]*$|(하|보|쉬|놀|듣|읽)고\s?있(어|음|어요|었어)\s*[ㅋㅎ~!.]*$)/,
+  ],
 ]
 
 function detectEmotion(texts: string[]): Emotion {
@@ -211,6 +230,10 @@ function scoreTypes(turn: string[], earlier: string[]) {
     const strong = matches(text, SCHEDULE_STRONG)
     const weak = matches(text, SCHEDULE_WEAK)
     scores['일정 조율'] += (strong.length * 2 + (strong.length ? weak.length * 0.75 : weak.length * 0.5)) * weight
+    // "내일 오전에 미팅 가능할까요?"처럼 날짜와 함께 되는지 묻는 말은 예/아니오 질문이 아니라 일정 조율이다.
+    if (!strong.length && weak.length && isQuestion(text) && /(가능|괜찮|되세요|되시나|될까|되나|돼\?|어때|어떠)/.test(text)) {
+      scores['일정 조율'] += 2.5 * weight
+    }
     evidence['일정 조율'].push(...strong, ...weak)
 
     const req = matches(text, PATTERNS.request)
@@ -302,7 +325,13 @@ export function extractFeatures(messages: ChatMessage[]) {
       intent = 'decline'
     } else {
       for (const t of turnRecent) {
-        const hit = INTENT_PATTERNS.find(([, re]) => re.test(t.trim()))
+        // 날짜·시간이 들어간 제안("토요일에 같이 볼래?")은 날짜를 살려 답하는 일정 조율 답장이 더 자연스럽다.
+        const hasWhen = matches(t, DAY).length > 0 || matches(t, TIME).length > 0
+        // "시험 망함"처럼 이미 끝난 일은 응원(nervous)이 아니라 위로가 필요하다.
+        const alreadyOver = /(망했|망함|망쳤|끝났|끝남|떨어졌|붙었|합격|봤어|봤다|봤음)/.test(t)
+        const hit = INTENT_PATTERNS.find(
+          ([name, re]) => re.test(t.trim()) && !(name === 'invite' && hasWhen) && !(name === 'nervous' && alreadyOver),
+        )
         if (hit) {
           intent = hit[0]
           break

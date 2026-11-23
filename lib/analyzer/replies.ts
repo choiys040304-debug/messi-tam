@@ -190,8 +190,8 @@ const bossProgress: Templates = (c) => ({
 
 const bossAdjust: Templates = (c) => ({
   schedule: [
-    `죄송하지만 ${c.when ? `${c.when}에는` : '그 시간에는'} 제가 다른 일정이 있어서요, 혹시 조금 조정이 가능할까요?`,
-    `혹시 ${c.when ? `${c.when} 말고` : '다른'} 시간으로 조정이 가능할까요? 가능한 시간 말씀드리겠습니다.`,
+    `죄송하지만 ${c.when ? `${whenAt(c.when)}${topic(whenAt(c.when))}` : '그 시간에는'} 제가 다른 일정이 있어서요, 혹시 조금 조정이 가능할까요?`,
+    `혹시 ${c.when ? `${c.when} 말고 다른` : '다른'} 시간으로 조정이 가능할까요? 가능한 시간 말씀드리겠습니다.`,
     '네, 가능합니다. 다만 30분 정도 늦게 시작해도 괜찮을지 여쭤봅니다.',
   ],
   request: [
@@ -577,6 +577,41 @@ const STYLE_FLAVOR: Record<string, Flavor> = {
   light: 'fun',
 }
 
+type StyleLabel = { emoji: string; label: string }
+
+/**
+ * 의도별 답장은 결(warm/plain/fun)로 나뉘어 있다. 스타일 본래 결과 다른 결이 배정되면
+ * ('책임감 있게' 칸에 농담이 들어가는 식) 이름이 내용과 어긋나므로 결에 맞는 이름으로 바꿔 보여준다.
+ */
+const FLAVOR_LABELS: Record<'casual' | 'formal', Record<Flavor, StyleLabel>> = {
+  casual: {
+    warm: { emoji: '💛', label: '다정하게' },
+    plain: { emoji: '✅', label: '간단하게' },
+    fun: { emoji: '😄', label: '가볍게' },
+  },
+  formal: {
+    warm: { emoji: '🙏', label: '감사 표현하며' },
+    plain: { emoji: '✅', label: '간결하게' },
+    fun: { emoji: '➕', label: '한마디 더' },
+  },
+}
+
+/** 결 이름보다 상황이 더 잘 드러나는 의도는 칸 이름을 따로 둔다. */
+const INTENT_LABELS: Partial<Record<Intent, Record<Flavor, StyleLabel>>> = {
+  nego: {
+    warm: { emoji: '🤝', label: '조금 깎아주기' },
+    plain: { emoji: '💬', label: '희망 가격 묻기' },
+    fun: { emoji: '🙅', label: '정중히 거절' },
+  },
+}
+
+/** 가족의 예/아니오 질문("오늘 늦게 들어오니?")은 부모님께도 어색하지 않게 답한다. */
+const FAMILY_YESNO: FlavorReplies = {
+  warm: ['응 맞아! 혹시 무슨 일 있어?', '아니야~ 왜, 필요한 거 있어?', '아직 잘 모르겠어. 정해지면 바로 연락할게!'],
+  plain: ['응!', '아니, 왜?', '아직 몰라. 확인하고 말해줄게'],
+  fun: ['응 ㅎㅎ 왜 왜?', '아니야 ㅎㅎ 무슨 일 있어?', '아직 몰라~ 정해지면 바로 말해줄게 ㅎㅎ'],
+}
+
 /** 한 관계의 세 스타일이 같은 결을 갖지 않도록, 겹치면 남은 결을 차례로 배정한다. */
 function flavorsFor(styleIds: string[]): Flavor[] {
   const used = new Set<Flavor>()
@@ -590,6 +625,76 @@ function flavorsFor(styleIds: string[]): Flavor[] {
 }
 
 const INTENT_REPLIES: Record<Intent, Partial<Record<Register, FlavorReplies>>> = {
+  nervous: {
+    casual: {
+      warm: ['많이 떨리지? 그동안 준비한 거 다 잘 나올 거야. 끝나면 연락해!', '너라면 충분히 잘할 거야. 오늘은 푹 자 😊', '긴장되는 게 당연하지. 나 응원하고 있을게!'],
+      plain: ['잘할 수 있어! 너무 긴장하지 마', '준비한 만큼만 하면 돼. 화이팅!', '끝나고 어땠는지 알려줘. 응원할게!'],
+      fun: ['너 원래 실전에 강하잖아 ㅋㅋ 화이팅!', '끝나면 맛있는 거 먹자 ㅋㅋ 그거 생각하면서 버텨', '떨리는 건 잘하고 싶어서 그런 거래 ㅋㅋ 이미 반은 성공'],
+    },
+    polite: {
+      warm: ['많이 떨리시죠? 준비하신 만큼 분명 잘하실 거예요. 응원할게요!', '긴장되는 게 당연해요. 오늘은 푹 쉬세요 😊', '잘하실 거예요! 끝나면 어땠는지 들려주세요.'],
+      plain: ['잘하실 수 있어요! 화이팅이에요.', '너무 긴장하지 마세요. 준비하신 대로 하시면 돼요.', '응원할게요. 끝나고 결과 알려주세요!'],
+      fun: ['실전에 강하실 것 같은데요? ㅎㅎ 화이팅!', '끝나면 맛있는 거 드세요 ㅎㅎ 그 생각하면서 버티기!', '떨리는 건 잘하고 싶어서래요 ㅎㅎ 이미 반은 성공이에요'],
+    },
+    formal: {
+      warm: ['준비 많이 하셨으니 분명 잘하실 겁니다. 응원하겠습니다.', '긴장되시겠지만 평소처럼 하시면 충분하실 겁니다.', '좋은 결과 있으시길 바랍니다. 화이팅입니다.'],
+      plain: ['잘하실 겁니다. 응원하겠습니다.', '좋은 결과 있으시길 바랍니다.', '너무 걱정하지 않으셔도 될 것 같습니다.'],
+      fun: ['혹시 제가 도울 부분이 있으면 말씀해 주십시오.', '준비하시는 데 필요한 게 있으면 편하게 말씀해 주세요.', '잘 마무리하시길 바랍니다. 끝나고 말씀 들려주세요.'],
+    },
+  },
+  praise: {
+    casual: {
+      warm: ['고마워 ㅎㅎ 너도 진짜 고생 많았어!', '그렇게 말해주니까 힘 난다. 너도 수고했어!', '고마워! 오늘 푹 쉬어 😊'],
+      plain: ['고마워! 너도 수고했어', '응 너도 고생했어!', '고마워, 푹 쉬어!'],
+      fun: ['내가 좀 하지 ㅋㅋ 너도 수고했어!', '칭찬 저장 완료 ㅋㅋ 고마워', '고마워 ㅋㅋ 이제 맛있는 거 먹으러 가야지'],
+    },
+    polite: {
+      warm: ['감사해요 ㅎㅎ 같이 해서 든든했어요. 수고 많으셨어요!', '그렇게 말씀해 주셔서 힘이 나요. 고생 많으셨어요!', '감사합니다! 오늘 푹 쉬세요 😊'],
+      plain: ['감사해요! 수고 많으셨어요.', '고생 많으셨어요!', '감사합니다. 푹 쉬세요!'],
+      fun: ['칭찬 감사해요 ㅎㅎ 덕분에 힘 나요!', '감사합니다 ㅎㅎ 오늘 저녁은 맛있는 거 드세요!', '다 같이 고생했죠 ㅎㅎ 수고하셨어요!'],
+    },
+    formal: {
+      warm: ['감사합니다. 오늘 고생 많으셨습니다.', '말씀 감사합니다. 덕분에 잘 마무리할 수 있었습니다.', '감사합니다. 편히 쉬십시오.'],
+      plain: ['감사합니다. 수고 많으셨습니다.', '감사합니다. 고생 많으셨습니다.', '네, 감사합니다. 편히 쉬십시오.'],
+      fun: ['감사합니다. 부족한 부분은 다음에 더 보완하겠습니다.', '감사합니다. 내일도 잘 부탁드리겠습니다.', '말씀 감사합니다. 남은 부분도 잘 챙기겠습니다.'],
+    },
+  },
+  nego: {
+    polite: {
+      warm: ['조금은 가능해요! 생각하신 가격 말씀해 주세요.', '많이는 어렵지만 조금 맞춰 드릴게요. 얼마 생각하세요?', '바로 거래 가능하시면 조금 빼 드릴게요!'],
+      plain: ['얼마 생각하고 계세요?', '희망하시는 가격 말씀해 주시면 고민해 볼게요.', '조금은 가능해요. 원하시는 가격이 있으세요?'],
+      fun: ['죄송하지만 이미 최저가로 올려서 네고는 어려워요.', '네고는 어렵지만 대신 직거래로 가까운 곳까지 갈게요.', '죄송해요, 가격은 그대로 부탁드려요. 상태는 정말 좋아요!'],
+    },
+  },
+  invite: {
+    casual: {
+      warm: ['좋아! 같이 하자 ㅎㅎ 몇 시에 볼까?', '완전 좋지! 불러줘서 고마워', '좋아 좋아, 나도 그러고 싶었어!'],
+      plain: ['좋아! 언제 할까?', '응 좋아. 몇 시쯤?', '오늘은 좀 어려운데 다음에 하자!'],
+      fun: ['콜 ㅋㅋ 바로 가자', '당연히 가지 ㅋㅋ 나 빼면 섭하지', '좋아 ㅋㅋ 대신 메뉴는 네가 골라'],
+    },
+    polite: {
+      warm: ['좋아요! 불러주셔서 감사해요 ㅎㅎ 몇 시에 갈까요?', '좋죠! 같이 가요 ㅎㅎ', '좋아요, 저도 마침 그러고 싶었어요!'],
+      plain: ['좋아요! 몇 시에 갈까요?', '네 좋아요. 어디로 갈까요?', '아쉽지만 오늘은 어려울 것 같아요. 다음에 같이 해요!'],
+      fun: ['완전 좋아요 ㅎㅎ 바로 가요!', '좋아요 ㅎㅎ 메뉴는 정하셨어요?', '저 불러주실 줄 알았어요 ㅎㅎ 좋아요!'],
+    },
+    formal: {
+      warm: ['네, 좋습니다. 불러주셔서 감사합니다.', '네, 감사합니다. 시간 맞춰 가겠습니다.', '네, 좋습니다. 장소 정해지면 말씀해 주십시오.'],
+      plain: ['네, 좋습니다.', '네, 몇 시쯤이 괜찮으실까요?', '죄송하지만 오늘은 어려울 것 같습니다. 다음에 꼭 함께하겠습니다.'],
+      fun: ['네, 좋습니다. 제가 장소 알아볼까요?', '네, 감사합니다. 근처에 괜찮은 곳 찾아두겠습니다.', '네, 좋습니다. 시간 맞춰 내려가겠습니다.'],
+    },
+  },
+  doing: {
+    casual: {
+      warm: ['오 좋다~ 푹 쉬어 ㅎㅎ', '그렇구나! 재밌게 해 ㅎㅎ 나중에 얘기해줘', '오 부럽다. 나도 끼고 싶다 ㅎㅎ'],
+      plain: ['오 그렇구나! 재밌어?', '아 그래? 나는 아직 할 거 남았어ㅠ', '좋네! 끝나면 연락해'],
+      fun: ['부럽다 ㅋㅋ 나도 지금 당장 그거 하고 싶어', '혼자 재밌는 거 하기 있기? ㅋㅋ', '오 꿀이네 ㅋㅋ 나도 데려가'],
+    },
+    polite: {
+      warm: ['오 좋네요~ 푹 쉬세요 ㅎㅎ', '그러시구나! 즐거운 시간 보내세요 ㅎㅎ', '오 부러워요 ㅎㅎ 재밌으세요?'],
+      plain: ['아 그러시구나! 재밌으세요?', '그렇군요! 저는 아직 할 일이 남았어요 ㅎㅎ', '좋네요! 끝나면 연락 주세요.'],
+      fun: ['부러워요 ㅎㅎ 저도 지금 그러고 싶어요', '혼자 재밌는 거 하시기 있기예요? ㅎㅎ', '오 완전 꿀이네요 ㅎㅎ'],
+    },
+  },
   whatDoing: {
     casual: {
       warm: ['그냥 쉬고 있었어~ 너는 뭐 하고 있었어?', '연락 와서 반가워 ㅎㅎ 이제 막 할 일 끝냈어! 너는?', '유튜브 보면서 뒹굴거리는 중! 너는 오늘 뭐 했어?'],
@@ -684,8 +789,8 @@ const INTENT_REPLIES: Record<Intent, Partial<Record<Register, FlavorReplies>>> =
   },
   whatEat: {
     casual: {
-      warm: ['나는 다 좋아! 너 먹고 싶은 거 먹자', '너 좋아하는 걸로 먹자 ㅎㅎ 뭐 땡겨?', '따뜻한 국물 어때? 너도 괜찮으면!'],
-      plain: ['아무거나 괜찮아. 너는 뭐 먹고 싶어?', '나는 고기 땡기는데, 너는?', '파스타 어때?'],
+      warm: ['나는 다 좋아! 너 먹고 싶은 거 먹자', '너 좋아하는 걸로 먹자 ㅎㅎ 뭐 땡겨?', '따뜻한 국물 어때? 생각만 해도 좋다 ㅎㅎ'],
+      plain: ['아무거나 괜찮아. 너는 뭐 먹고 싶어?', '나는 고기 땡겨! 너는?', '파스타 어때?'],
       fun: ['고민되면 사다리 타자 ㅋㅋ', '먹는 거면 다 좋지 ㅋㅋ 메뉴 골라줘', '오늘은 무조건 맛있는 거 ㅋㅋ'],
     },
     polite: {
@@ -965,6 +1070,18 @@ export function describeTone(relation: RelationId, tone: Tone): string {
   return parts.length ? `상대방의 ${parts.join('·')}에 맞춰 답장을 다듬었어요.` : ''
 }
 
+/**
+ * 가족은 부모님일 수도 있어서 상대를 '너'라고 부르는 말을 뺀다.
+ * ("너는 챙겨 먹었어?" → "챙겨 먹었어?", "응 먹었어. 너는?" → "응 먹었어.")
+ */
+function dropYou(text: string) {
+  return text
+    .replace(/[.!~,]?\s*(?<![가-힣])너(는|도)\s*\?/g, (m) => (/^[.!~]/.test(m) ? m[0] : ''))
+    .replace(/(?<![가-힣])너(는|도|가|랑|한테)?\s(?=[가-힣])/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
 export function buildReplyStyles(
   relation: RelationId,
   type: MessageType,
@@ -983,17 +1100,30 @@ export function buildReplyStyles(
   const flavors = flavorsFor(styles.map((st) => st.id))
   const register = registerOf(relation, tone.speech)
   // 관계와 상대 말투로 정한 말투(반말/해요체/합쇼체)에 맞는 의도별 답장. 그 말투용 답장이 없으면 유형별 템플릿을 쓴다.
-  const intentSet = intent ? INTENT_REPLIES[intent][register] : undefined
+  const intentSet =
+    relation === 'family' && intent === 'yesno' && register === 'casual'
+      ? FAMILY_YESNO
+      : intent
+        ? INTENT_REPLIES[intent][register]
+        : undefined
 
   return styles.map((style, styleIndex) => {
-    const base = intentSet ? intentSet[flavors[styleIndex]] : style.t(ctx)[group]
+    const flavor = flavors[styleIndex]
+    const base = intentSet ? intentSet[flavor] : style.t(ctx)[group]
+    const relabel = intentSet
+      ? (intent && INTENT_LABELS[intent]?.[flavor]) ||
+        ((STYLE_FLAVOR[style.id] ?? 'plain') !== flavor
+          ? FLAVOR_LABELS[register === 'formal' ? 'formal' : 'casual'][flavor]
+          : undefined)
+      : undefined
     return {
       id: style.id,
-      emoji: style.emoji,
-      label: style.label,
-      replies: base.map((reply, i) =>
-        tidy(applyTone(tidy(reply), i, styleIndex, relation, group, tone, intentSet ? intent : null)),
-      ),
+      emoji: relabel?.emoji ?? style.emoji,
+      label: relabel?.label ?? style.label,
+      replies: base.map((reply, i) => {
+        const out = tidy(applyTone(tidy(reply), i, styleIndex, relation, group, tone, intentSet ? intent : null))
+        return relation === 'family' ? dropYou(out) : out
+      }),
     }
   })
 }
