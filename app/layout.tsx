@@ -65,6 +65,15 @@ export default function RootLayout({
   return (
     <html lang="ko" className={notoSansKr.variable}>
       <head>
+        {/* Google 태그 (GTM-P5LK5TKN) */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P5LK5TKN" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
         <meta name="naver-site-verification" content="5e7827dc11634efe10dde48f24ad6d2090a57ad6" />
         <script
           async
