@@ -1,4 +1,4 @@
-import { ArrowRight, FileSearch, ImageUp, MessageCircleHeart } from 'lucide-react'
+import { ArrowRight, BookOpenText, FileSearch, MessageCircleHeart } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { GUIDES } from '@/lib/guides'
@@ -7,7 +7,7 @@ import { Mascot } from './mascot'
 const FEATURES = [
   { icon: FileSearch, title: '관계별 맞춤 분석', text: '교수님부터 중고거래까지, 관계에 맞는 기준으로 살펴봐요.' },
   { icon: MessageCircleHeart, title: '답장 3가지 추천', text: '상황에 맞는 말투로 바로 복사할 수 있는 답장을 드려요.' },
-  { icon: ImageUp, title: '캡처본 자동 인식', text: '대화 캡처를 올리면 말풍선만 읽어 상대와 나를 구분해요.' },
+  { icon: BookOpenText, title: '줄임말 사전', text: '모르는 줄임말이나 신조어도 뜻과 예문으로 바로 찾아볼 수 있어요.' },
 ]
 
 export function LandingScreen({ onStart }: { onStart: () => void }) {

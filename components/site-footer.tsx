@@ -14,6 +14,26 @@ const footerLinks = [
 const familySites = [
   { href: 'https://oneclickai.co.kr', label: '원클릭에이아이' },
   { href: 'https://internetmuseum.kr', label: '사라진 인터넷 박물관' },
+  { href: 'https://detourai.co.kr', label: 'detourai.co.kr' },
+  { href: 'https://itcert-study.kr', label: 'itcert-study.kr' },
+  { href: 'https://refrirecipe.kr', label: 'refrirecipe.kr' },
+  { href: 'https://mustock.kr', label: 'mustock.kr' },
+  { href: 'https://meowbow.co.kr', label: 'meowbow.co.kr' },
+  { href: 'https://zombisurvival.com', label: 'zombisurvival.com' },
+  { href: 'https://pianote.kr', label: 'pianote.kr' },
+  { href: 'https://msgcase.kr', label: 'msgcase.kr' },
+  { href: 'https://giftfinder.kr', label: 'giftfinder.kr' },
+  { href: 'https://capsulepop.co.kr', label: 'capsulepop.co.kr' },
+  { href: 'https://whereto.co.kr', label: 'whereto.co.kr' },
+  { href: 'https://www.salarytinythief.com/', label: 'salarytinythief.com' },
+  { href: 'https://www.seeunext.co.kr/', label: 'seeunext.co.kr' },
+  { href: 'https://bcourse.co.kr', label: 'bcourse.co.kr' },
+  { href: 'https://www.goblin-suriver.kr/', label: 'goblin-suriver.kr' },
+  { href: 'https://tripdart.kr', label: 'tripdart.kr' },
+  { href: 'https://lasttrain.kr', label: 'lasttrain.kr' },
+  { href: 'https://nutrivida.kr', label: 'nutrivida.kr' },
+  { href: 'https://1q2w3e4r5t.com', label: '1q2w3e4r5t.com' },
+  { href: 'https://www.carryaout.co.kr/', label: 'carryaout.co.kr' },
 ]
 
 export function SiteFooter() {
@@ -28,6 +48,7 @@ export function SiteFooter() {
             </p>
             <p className="mt-3 text-sm text-muted-foreground">2026 웹페이지 만들기 수업</p>
             <p className="mt-1 text-sm text-muted-foreground">© 2026 메시지 탐정. All rights reserved.</p>
+            <p className="mt-1 text-sm text-muted-foreground">문의: choiys04@dongyang.ac.kr</p>
           </div>
 
           <div className="flex flex-col gap-4 md:items-end">
