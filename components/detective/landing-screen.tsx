@@ -24,7 +24,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             <span className="block bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">{'대체 무슨 뜻일까?'}</span>
           </h1>
           <p className="mt-4 text-pretty text-base text-muted-foreground sm:text-lg">
-            카톡·문자 답장이 고민될 때, 받은 메시지를 분석하고 관계에 맞는 답장을 추천해드려요.
+            카톡 문자 답장이 고민될 때, 받은 메시지를 분석하고 관계에 맞는 답장을 추천해드려요.
           </p>
           <Button size="xl" onClick={onStart} className="press mt-8 h-14 px-8 text-lg shadow-lift hover:bg-primary/90">
             메시지 분석하기
