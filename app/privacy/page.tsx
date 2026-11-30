@@ -7,7 +7,7 @@ export const metadata = pageMetadata({
   path: '/privacy',
 })
 
-const UPDATED = '2026-11-23'
+const UPDATED = '2026-11-30'
 
 export default function PrivacyPage() {
   return (
@@ -22,11 +22,12 @@ export default function PrivacyPage() {
 
       <div className="space-y-8 rounded-3xl border border-border bg-card p-6 text-sm leading-relaxed shadow-soft sm:p-8 sm:text-base">
         <section>
-          <h2 className="mb-2 text-lg font-bold">1. 입력한 대화와 캡처 이미지</h2>
+          <h2 className="mb-2 text-lg font-bold">1. 입력한 대화</h2>
           <p>
-            {SITE_NAME}는 회원가입 없이 이용할 수 있으며, 이름·연락처 같은 개인정보를 따로 받지 않습니다. 입력한 대화와
-            올린 캡처 이미지는 이용자의 브라우저 안에서만 분석되고 서버로 전송되거나 저장되지 않습니다. 새로고침해도 입력
-            내용이 남도록 현재 탭의 브라우저 저장소(sessionStorage)에 임시로 보관하며, 탭을 닫으면 지워집니다.
+            {SITE_NAME}는 회원가입 없이 이용할 수 있으며, 이름·연락처 같은 개인정보를 따로 받지 않습니다. 직접 입력했거나
+            카카오톡 대화 내보내기 파일로 불러온 대화는 이용자의 브라우저 안에서만 분석되고 서버로 전송되거나 저장되지
+            않습니다. 새로고침해도 입력 내용이 남도록 현재 탭의 브라우저 저장소(sessionStorage)에 임시로 보관하며, 탭을
+            닫으면 지워집니다.
           </p>
         </section>
 
