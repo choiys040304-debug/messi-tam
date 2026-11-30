@@ -57,7 +57,7 @@ export function SiteFooter() {
                 FAMILY SITE
                 <ChevronUp className="size-4 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
-              <ul className="absolute bottom-full left-0 z-20 mb-2 w-full overflow-hidden rounded-xl border border-border bg-white py-1 shadow-lift">
+              <ul className="absolute top-full left-0 z-20 mt-2 max-h-72 w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-white py-1 shadow-lift">
                 {familySites.map((site) => (
                   <li key={site.href}>
                     <a
