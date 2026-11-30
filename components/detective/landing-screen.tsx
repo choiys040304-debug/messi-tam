@@ -1,7 +1,11 @@
 import { ArrowRight, BookOpenText, FileSearch, MessageCircleHeart } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { ruleBasedAnalyze } from '@/lib/analyzer/rule-based'
 import { GUIDES } from '@/lib/guides'
+import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
+import type { ChatMessage, SelectedRelation } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { Mascot } from './mascot'
 
 const FEATURES = [
@@ -9,6 +13,10 @@ const FEATURES = [
   { icon: MessageCircleHeart, title: '답장 3가지 추천', text: '상황에 맞는 말투로 바로 복사할 수 있는 답장을 드려요.' },
   { icon: BookOpenText, title: '줄임말 사전', text: '모르는 줄임말이나 신조어도 뜻과 예문으로 바로 찾아볼 수 있어요.' },
 ]
+
+const PREVIEW_RELATION: SelectedRelation = { id: 'romance', emoji: '💗', label: '썸/연인' }
+const PREVIEW_MESSAGES: ChatMessage[] = EXAMPLE_CONVERSATIONS.romance.map((m, i) => ({ ...m, id: `preview-${i}` }))
+const PREVIEW_RESULT = ruleBasedAnalyze({ relation: PREVIEW_RELATION, messages: PREVIEW_MESSAGES })
 
 export function LandingScreen({ onStart }: { onStart: () => void }) {
   return (
@@ -68,6 +76,52 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             </div>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="preview-heading" className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-7">
+        <div className="mb-5">
+          <span className="font-mono text-xs font-bold tracking-widest text-primary">PREVIEW</span>
+          <h2 id="preview-heading" className="mt-1 text-xl font-extrabold tracking-tight">
+            이런 대화를 넣으면, 이런 답장을 추천해드려요
+          </h2>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">입력한 대화 (예시: 썸/연인)</p>
+            <ul className="bg-dots flex flex-col gap-2 rounded-2xl p-3.5">
+              {PREVIEW_MESSAGES.map((m) => (
+                <li key={m.id} className={cn('flex', m.sender === 'me' ? 'justify-end' : 'justify-start')}>
+                  <p
+                    className={cn(
+                      'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft',
+                      m.sender === 'me' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md border border-border bg-card',
+                    )}
+                  >
+                    {m.text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">탐정의 답장 추천</p>
+            <div className="flex flex-col gap-2">
+              {PREVIEW_RESULT.replyStyles.map((style) => (
+                <div key={style.id} className="rounded-2xl border border-border bg-card p-3.5 shadow-soft">
+                  <p className="mb-1 text-xs font-bold text-primary">
+                    {style.emoji} {style.label}
+                  </p>
+                  <p className="text-sm leading-relaxed">{style.replies[0]}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <Button onClick={onStart} className="press mt-5 h-12 w-full rounded-2xl text-base shadow-lift hover:bg-primary/90 sm:w-auto sm:px-6">
+          나도 바로 분석해보기
+          <ArrowRight className="size-4" aria-hidden />
+        </Button>
       </section>
 
       <section aria-label="주요 기능" className="grid gap-3 sm:grid-cols-3">
