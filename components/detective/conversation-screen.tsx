@@ -1,9 +1,10 @@
 'use client'
 
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
+import { FileUp, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { parseKakaoExport } from '@/lib/kakao-import'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -11,7 +12,7 @@ import { Mascot } from './mascot'
 import { MessageBubble } from './message-bubble'
 import { ScreenHeading } from './screen-heading'
 
-export const MAX_MESSAGES = 30
+export const MAX_MESSAGES = 100
 export const MAX_LENGTH = 500
 
 const newId = () => Math.random().toString(36).slice(2, 10)
@@ -28,8 +29,10 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
   const [sender, setSender] = useState<Sender>('them')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
+  const [pendingImport, setPendingImport] = useState<{ senders: string[]; entries: { sender: string; text: string }[] } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const txtInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const el = scrollRef.current
@@ -73,6 +76,43 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     if (window.confirm('입력한 메시지를 모두 지울까요?')) onChange([])
   }
 
+  const handleTxtFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const raw = await file.text()
+    const entries = parseKakaoExport(raw)
+    if (!entries.length) {
+      toast.error('대화 내용을 찾지 못했어요. 카톡 "대화 내보내기"로 저장한 txt 파일이 맞는지 확인해주세요.')
+      return
+    }
+    const senders = Array.from(new Set(entries.map((e) => e.sender)))
+    if (senders.length !== 2) {
+      toast.error(`1:1 대화만 불러올 수 있어요. 참여자 ${senders.length}명이 발견됐어요.`)
+      return
+    }
+    setPendingImport({ senders, entries })
+  }
+
+  const confirmImport = (meName: string) => {
+    if (!pendingImport) return
+    if (messages.length && !window.confirm('기존에 입력한 대화는 지워지고 불러온 대화로 바뀌어요. 계속할까요?')) return
+
+    const recent = pendingImport.entries.slice(-MAX_MESSAGES)
+    const imported: ChatMessage[] = recent.map((e) => ({
+      id: newId(),
+      sender: e.sender === meName ? 'me' : 'them',
+      text: e.text.slice(0, MAX_LENGTH),
+    }))
+    onChange(imported)
+    const lastSender = imported[imported.length - 1]?.sender
+    if (lastSender) setSender(lastSender === 'them' ? 'me' : 'them')
+    setPendingImport(null)
+    setError('')
+    toast.success(`최근 ${imported.length}개의 메시지를 불러왔어요.`)
+  }
+
   const startAnalysis = () => {
     let final = messages
     const pending = draft.trim()
@@ -108,6 +148,10 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
             <Button variant="ghost" size="sm" onClick={onChangeRelation} className="press text-xs text-primary">
               관계 변경
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => txtInputRef.current?.click()} className="press text-xs text-muted-foreground">
+              <FileUp aria-hidden />
+              txt 불러오기
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -121,6 +165,26 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
           </div>
         </div>
 
+        <input ref={txtInputRef} type="file" accept=".txt,text/plain" className="hidden" onChange={handleTxtFile} />
+
+        {pendingImport && (
+          <div className="border-b border-border bg-secondary/40 px-5 py-3.5">
+            <p className="text-sm font-semibold">
+              {pendingImport.entries.length}개의 메시지를 찾았어요. 이 중에서 <b>나</b>는 누구인가요?
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {pendingImport.senders.map((name) => (
+                <Button key={name} size="sm" onClick={() => confirmImport(name)} className="press rounded-full px-4">
+                  {name}
+                </Button>
+              ))}
+              <Button variant="ghost" size="sm" onClick={() => setPendingImport(null)} className="press rounded-full px-3 text-muted-foreground">
+                취소
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div
           ref={scrollRef}
           className="bg-dots h-[min(52vh,440px)] min-h-72 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
@@ -132,10 +196,16 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               <Mascot className="size-20 bg-secondary opacity-90" />
               <p className="text-sm font-semibold">아직 입력된 메시지가 없어요</p>
               <p className="text-xs text-muted-foreground">아래에서 보낸 사람을 고르고 메시지를 추가해보세요.</p>
-              <Button variant="outline" size="sm" onClick={loadExample} className="press mt-1 rounded-full px-3">
-                <Sparkles aria-hidden />
-                예시 대화 불러오기
-              </Button>
+              <div className="mt-1 flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={loadExample} className="press rounded-full px-3">
+                  <Sparkles aria-hidden />
+                  예시 대화 불러오기
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => txtInputRef.current?.click()} className="press rounded-full px-3">
+                  <FileUp aria-hidden />
+                  카톡 txt 불러오기
+                </Button>
+              </div>
             </div>
           ) : (
             <ul className="flex flex-col gap-3">
@@ -212,7 +282,9 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               <Plus className="size-5" aria-hidden />
             </Button>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">{'Enter로 추가 · Shift+Enter로 줄바꿈'}</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 카톡 "대화 내보내기" txt를 불러오면 최근 100개까지 자동으로 채워져요'}
+          </p>
         </div>
       </section>
 
