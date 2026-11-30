@@ -1,13 +1,12 @@
 'use client'
 
-import { ImageUp, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { parseChatScreenshot } from '@/lib/chat-ocr'
 import { Mascot } from './mascot'
 import { MessageBubble } from './message-bubble'
 import { ScreenHeading } from './screen-heading'
@@ -29,11 +28,8 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
   const [sender, setSender] = useState<Sender>('them')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
-  const [isOcrLoading, setIsOcrLoading] = useState(false)
-  const [ocrStatus, setOcrStatus] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const el = scrollRef.current
@@ -76,76 +72,6 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     if (!messages.length) return
     if (window.confirm('입력한 메시지를 모두 지울까요?')) onChange([])
   }
-
-  /** 캡처본 여러 장을 순서대로 읽어 대화에 이어 붙인다 */
-  const importScreenshots = async (files: File[]) => {
-    const images = files.filter((f) => f.type.startsWith('image/'))
-    if (!images.length) {
-      toast.error('이미지 파일만 첨부할 수 있어요.')
-      return
-    }
-    if (messages.length >= MAX_MESSAGES) {
-      setError(`메시지는 최대 ${MAX_MESSAGES}개까지 추가할 수 있어요.`)
-      return
-    }
-
-    setIsOcrLoading(true)
-    setError('')
-    let collected = [...messages]
-    let added = 0
-
-    try {
-      for (const [i, file] of images.entries()) {
-        const prefix = images.length > 1 ? `캡처 ${i + 1}/${images.length} · ` : ''
-        setOcrStatus(`${prefix}말풍선 찾는 중…`)
-        const parsed = await parseChatScreenshot(file, (done, total) =>
-          setOcrStatus(`${prefix}말풍선 ${Math.min(done + 1, total)}/${total} 읽는 중…`),
-        )
-        const limit = Math.max(0, MAX_MESSAGES - collected.length)
-        const next: ChatMessage[] = parsed.slice(0, limit).map((m) => ({ id: newId(), sender: m.sender, text: m.text }))
-        collected = [...collected, ...next]
-        added += next.length
-        onChange(collected)
-        if (collected.length >= MAX_MESSAGES) break
-      }
-
-      if (!added) {
-        throw new Error('캡처본에서 말풍선 대화를 찾지 못했어요. 대화 부분이 잘 보이게 다시 캡처해보세요.')
-      }
-      const lastSender = collected[collected.length - 1]?.sender
-      if (lastSender) setSender(lastSender === 'them' ? 'me' : 'them')
-      toast.success(`캡처본에서 ${added}개의 메시지를 불러왔어요. 글자나 보낸 사람이 틀리면 말풍선 옆 버튼으로 고쳐주세요.`)
-      if (collected.length >= MAX_MESSAGES) setError(`메시지는 최대 ${MAX_MESSAGES}개까지라 일부만 불러왔어요.`)
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : '캡처본을 읽는 중 문제가 발생했어요.'
-      setError(message)
-    } finally {
-      setIsOcrLoading(false)
-      setOcrStatus('')
-    }
-  }
-
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    if (files.length) void importScreenshots(files)
-  }
-
-  // 캡처한 이미지를 Ctrl+V(붙여넣기)로 바로 넣을 수 있게 한다
-  const importRef = useRef(importScreenshots)
-  useEffect(() => {
-    importRef.current = importScreenshots
-  })
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
-      if (!files.length) return
-      e.preventDefault()
-      void importRef.current(files)
-    }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [])
 
   const startAnalysis = () => {
     let final = messages
@@ -277,47 +203,16 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               placeholder={sender === 'them' ? '상대방이 보낸 메시지를 입력하세요' : '내가 보낸 메시지를 입력하세요'}
               className="field-sizing-content max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-ring/30"
             />
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={handleImageUpload}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-lg"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isOcrLoading}
-                aria-label="캡처본 첨부"
-                className="press size-12 rounded-2xl border-dashed shadow-soft"
-              >
-                {isOcrLoading ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <ImageUp className="size-5" aria-hidden />}
-              </Button>
-              <Button
-                size="icon-lg"
-                onClick={add}
-                aria-label="메시지 추가"
-                className="press size-12 rounded-2xl shadow-soft hover:bg-primary/90"
-              >
-                <Plus className="size-5" aria-hidden />
-              </Button>
-            </div>
+            <Button
+              size="icon-lg"
+              onClick={add}
+              aria-label="메시지 추가"
+              className="press size-12 rounded-2xl shadow-soft hover:bg-primary/90"
+            >
+              <Plus className="size-5" aria-hidden />
+            </Button>
           </div>
-          {isOcrLoading ? (
-            <p role="status" className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-              <LoaderCircle className="size-3 animate-spin" aria-hidden />
-              {ocrStatus || '캡처본 읽는 중…'}
-              <span className="font-normal text-muted-foreground">{'· 처음엔 인식 데이터를 받느라 조금 걸려요'}</span>
-            </p>
-          ) : (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {'Enter로 추가 · Shift+Enter로 줄바꿈 · 캡처본을 올리거나 붙여넣으면(Ctrl+V) 말풍선 대화만 읽어서 상대/나를 구분해 추가해줘요 (여러 장 가능)'}
-            </p>
-          )}
+          <p className="mt-2 text-[11px] text-muted-foreground">{'Enter로 추가 · Shift+Enter로 줄바꿈'}</p>
         </div>
       </section>
 
