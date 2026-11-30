@@ -14,9 +14,15 @@ const FEATURES = [
   { icon: BookOpenText, title: '줄임말 사전', text: '모르는 줄임말이나 신조어도 뜻과 예문으로 바로 찾아볼 수 있어요.' },
 ]
 
-const PREVIEW_RELATION: SelectedRelation = { id: 'romance', emoji: '💗', label: '썸/연인' }
-const PREVIEW_MESSAGES: ChatMessage[] = EXAMPLE_CONVERSATIONS.romance.map((m, i) => ({ ...m, id: `preview-${i}` }))
-const PREVIEW_RESULT = ruleBasedAnalyze({ relation: PREVIEW_RELATION, messages: PREVIEW_MESSAGES })
+function buildPreview(relation: SelectedRelation) {
+  const messages: ChatMessage[] = EXAMPLE_CONVERSATIONS[relation.id].map((m, i) => ({ ...m, id: `preview-${relation.id}-${i}` }))
+  return { relation, messages, result: ruleBasedAnalyze({ relation, messages }) }
+}
+
+const PREVIEWS = [
+  buildPreview({ id: 'romance', emoji: '💗', label: '썸/연인' }),
+  buildPreview({ id: 'professor', emoji: '👨‍🏫', label: '교수님/선생님' }),
+]
 
 export function LandingScreen({ onStart }: { onStart: () => void }) {
   return (
@@ -85,38 +91,44 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             이런 대화를 넣으면, 이런 답장을 추천해드려요
           </h2>
         </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold text-muted-foreground">입력한 대화 (예시: 썸/연인)</p>
-            <ul className="bg-dots flex flex-col gap-2 rounded-2xl p-3.5">
-              {PREVIEW_MESSAGES.map((m) => (
-                <li key={m.id} className={cn('flex', m.sender === 'me' ? 'justify-end' : 'justify-start')}>
-                  <p
-                    className={cn(
-                      'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft',
-                      m.sender === 'me' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md border border-border bg-card',
-                    )}
-                  >
-                    {m.text}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="flex flex-col gap-6">
+          {PREVIEWS.map(({ relation, messages, result }) => (
+            <div key={relation.id} className="grid gap-5 md:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                  입력한 대화 (예시: {relation.emoji} {relation.label})
+                </p>
+                <ul className="bg-dots flex flex-col gap-2 rounded-2xl p-3.5">
+                  {messages.map((m) => (
+                    <li key={m.id} className={cn('flex', m.sender === 'me' ? 'justify-end' : 'justify-start')}>
+                      <p
+                        className={cn(
+                          'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-soft',
+                          m.sender === 'me' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md border border-border bg-card',
+                        )}
+                      >
+                        {m.text}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          <div>
-            <p className="mb-2 text-xs font-semibold text-muted-foreground">탐정의 답장 추천</p>
-            <div className="flex flex-col gap-2">
-              {PREVIEW_RESULT.replyStyles.map((style) => (
-                <div key={style.id} className="rounded-2xl border border-border bg-card p-3.5 shadow-soft">
-                  <p className="mb-1 text-xs font-bold text-primary">
-                    {style.emoji} {style.label}
-                  </p>
-                  <p className="text-sm leading-relaxed">{style.replies[0]}</p>
+              <div>
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">탐정의 답장 추천</p>
+                <div className="flex flex-col gap-2">
+                  {result.replyStyles.map((style) => (
+                    <div key={style.id} className="rounded-2xl border border-border bg-card p-3.5 shadow-soft">
+                      <p className="mb-1 text-xs font-bold text-primary">
+                        {style.emoji} {style.label}
+                      </p>
+                      <p className="text-sm leading-relaxed">{style.replies[0]}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
         <Button onClick={onStart} className="press mt-5 h-12 w-full rounded-2xl text-base shadow-lift hover:bg-primary/90 sm:w-auto sm:px-6">
           나도 바로 분석해보기
