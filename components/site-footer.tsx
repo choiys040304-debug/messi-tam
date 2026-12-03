@@ -46,8 +46,7 @@ export function SiteFooter() {
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
               관계 속 메시지의 의미를 읽고, 더 자연스러운 답장을 찾는 도구입니다.
             </p>
-            <p className="mt-3 text-sm text-muted-foreground">2026 웹페이지 만들기 수업</p>
-            <p className="mt-1 text-sm text-muted-foreground">© 2026 메시지 탐정. All rights reserved.</p>
+            <p className="mt-3 text-sm text-muted-foreground">© 2026 메시지 탐정. All rights reserved.</p>
             <p className="mt-1 text-sm text-muted-foreground">문의: choiys04@dongyang.ac.kr</p>
           </div>
 
