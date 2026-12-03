@@ -7,7 +7,7 @@ export const PATTERNS = {
   questionWord: /(뭐|뭘|언제|어디|왜|누구|어떻게|몇|어때|어떤|혹시)/,
   questionEnding: /(니|냐|나요|까|까요|가요|래|래요|을까|할까|건가|는지|죠|지|어|아|됨|임|요)$/,
   request:
-    /(해\s?줘|해\s?줄래|해\s?주세요|해\s?주시|해\s?줄\s?수|해\s?주면|부탁|주세요|주실|보내\s?(줘|주)|제출|바랍니다|하세요|챙겨|사\s?와|가져와|확인\s?(해|부탁|바랍)|검토|처리|요청|주라|공유\s?(해|부탁))/g,
+    /(해\s?줘|해\s?줄래|해\s?주세요|해\s?주시|해\s?줄\s?수|해\s?주면|부탁|주세요|주실|보내\s?(줘|주)|(빌려|도와|알려|가르쳐|사다|가져다)\s?(줘|줄래|줄\s?수|주면|주라)|제출|바랍니다|(?<!안녕)하세요|챙겨|사\s?와|가져와|확인\s?(해|부탁|바랍)|검토|처리|요청|주라|공유\s?(해|부탁))/g,
   schedule:
     /(오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일|\d{1,2}\s?시|\d{1,2}:\d{2}|오전|오후|저녁|점심|아침|언제|시간\s?(괜찮|돼|되|있)|약속|만나|보자|볼까|뵙|일정|미팅|회의|스케줄|몇\s?시)/g,
   confirm:
@@ -76,6 +76,15 @@ export interface Entities {
   place: string
   price: string
   deadline: string
+  /** 요청이 무엇을 해달라는 건지: 다시 보내기 / 제출 / 알려주기 / 그 밖 */
+  action: 'resend' | 'submit' | 'tell' | ''
+}
+
+function detectAction(text: string): Entities['action'] {
+  if (/(다시\s?(보내|제출|올려)|재전송|재제출|열리지\s?않|안\s?열려|파일이\s?(깨|안\s?열))/.test(text)) return 'resend'
+  if (/(제출|업로드|레포트|리포트|과제)/.test(text)) return 'submit'
+  if (/(알려\s?(주|줘)|말해\s?(주|줘)|회신|답변\s?(주|부탁))/.test(text)) return 'tell'
+  return ''
 }
 
 function latest(texts: string[], pattern: RegExp): string {
@@ -100,7 +109,7 @@ function extractWhen(texts: string[]): string {
   return ''
 }
 
-function extractEntities(texts: string[]): Entities {
+function extractEntities(texts: string[]): Omit<Entities, 'action'> {
   let deadline = ''
   for (let i = texts.length - 1; i >= 0 && !deadline; i--) {
     const m = texts[i].match(DEADLINE)
@@ -120,7 +129,7 @@ const EMOTIONS: [Exclude<Emotion, 'none'>, RegExp][] = [
   ['sorry', /(미안|죄송|ㅈㅅ|늦어서|깜빡했)/],
   ['upset', /(서운|섭섭|실망|읽씹|왜\s?(답|연락)\s?안|너무하)/],
   ['thanks', /(고마|감사|ㄱㅅ|땡큐|thx|thank)/i],
-  ['sad', /(ㅠ|ㅜ|힘들|피곤|우울|속상|슬퍼|슬프|아파|아프|지쳐|지친|짜증|망했|스트레스)/],
+  ['sad', /(ㅠ|ㅜ|힘들|피곤|우울|속상|슬퍼|슬프|아파|아프|지쳐|지친|짜증|망했|망함|망쳤|떨어졌|최악|스트레스)/],
   ['excited', /(대박|최고|신나|짱|미쳤|합격|성공|드디어|!{2,})/],
 ]
 
@@ -143,19 +152,40 @@ export type Intent =
   | 'nego' // 중고거래 "네고 가능할까요?"
   | 'invite' // "점심 같이 드실래요?" (날짜·시간 없는 제안)
   | 'doing' // "집에서 넷플 보는 중" — 지금 하는 일을 알려줌
+  | 'attend' // "오늘 회식 참석 가능해요?", "모임 올 수 있어?"
+  | 'askWhen' // "언제 시간 돼?", "면담 가능한 시간 알려주세요" — 내 시간을 물어봄
+  | 'wellbeing' // "감기 걸렸다며 괜찮아?" — 내 몸 상태를 걱정함
+  | 'offer' // "그거 제가 마무리할게요" — 상대가 대신 해주겠다고 함
+  | 'contact' // "공고 보고 연락드렸어요" — 처음 연락하며 용건을 꺼냄
+  | 'recommend' // "이 노래 들어봤어?" — 무언가를 아는지 물어보며 추천함
+  | 'share' // "ㅋㅋㅋ 이거 봐 완전 웃김" — 웃긴 걸 보내줌
+  | 'news' // "나 오늘 머리 잘랐다" — 자기 소식을 알려줌
+  | 'borrow' // "돈 좀 빌려줄 수 있어? 3만원만"
+  | 'condition' // 중고거래 "상태는 어떤가요?"
+  | 'delivery' // 중고거래 "택배 거래도 되나요?"
   | 'yesno' // 그 밖의 예/아니오 질문
   | 'followup' // 내가 마지막으로 보냈고 상대 답이 없음
 
 const NEGATIVE =
   /(안\s?될\s?(것|거)\s?같|안\s?돼|안\s?되겠|못\s?(가|갈|할|하겠|만나|볼|뵐)|어려울\s?(것|거)\s?같|어렵겠|힘들\s?(것|거)\s?같|선약|일이\s?생겨|다음에\s?(보자|하자|봐|해|만나)|취소해야|패스)/
 
-const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup'>, RegExp][] = [
+const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup' | 'news'>, RegExp][] = [
   [
     'nervous',
-    /(떨려|떨린|떨리|긴장\s?(돼|된|되|이|해)|걱정\s?(돼|된|되|이야|임|이에요)|자신\s?(이\s?)?없|무서워|(내일|모레|곧|이따|오늘)\s?.{0,6}(면접|시험|발표|시합|대회|오디션|수술))/,
+    // "내일 발표 자료 제가 마무리할게요"처럼 일정만 말한 건 긴장이 아니다. "내일 시험이라", "내일 면접 봐"처럼 본인이 치르는 일일 때만 본다.
+    /(떨려|떨린|떨리|긴장\s?(돼|된|되|이|해)|걱정\s?(돼|된|되|이야|임|이에요)|자신\s?(이\s?)?없|무서워|(내일|모레|곧|이따|오늘)\s?.{0,6}(면접|시험|발표|시합|대회|오디션|수술)\s?(이라|이야|이에요|이거든|있어|있어요|있거든|봐|봐요|본다|보러|날))/,
   ],
   ['praise', /(수고\s?(했|하셨|많았|많으셨|많아)|고생\s?(했|하셨|많았|많으셨|많아)|애썼|잘\s?했(어|다|네|어요|습니다))/],
   ['nego', /(네고|에누리|에눌|깎아\s?(주|줄|드)|할인\s?(가능|되|돼))/],
+  ['condition', /(상태\s?(는|가|어떤|어때|괜찮|좋)|사용감|하자\s?(있|없|는)|기스|흠집|스크래치|찍힘|정품\s?(인가|맞|이에)|구성품|배터리\s?(효율|성능))/],
+  ['delivery', /(택배|배송|반값\s?택배|편의점\s?택배)\s?.{0,6}(거래|가능|되나|돼요|되요|되죠|될까|해\s?주|보내)/],
+  ['borrow', /(돈|\d+\s?만?\s?원|만원).{0,10}(빌려|꿔)|(빌려|꿔)\s?.{0,10}(돈|\d+\s?만?\s?원|만원)/],
+  ['attend', /((참석|참여)\s?(가능|하실|할\s?수|해\s?주|하나|할래|해\s?[?？]|하시|하세요|할\s?거)|올\s?수\s?있|오실\s?수\s?있|올\s?거야|오실\s?건가|와\s?줄\s?수)/],
+  [
+    'askWhen',
+    /(언제\s?(시간|돼|되|괜찮|가능|볼|만날|봐|편해|좋아)|몇\s?시(가|에|쯤)?\s?(괜찮|편해|편하|좋아|좋으|돼|되|가능)|(가능한|편한|되는|괜찮은|비는)\s?(시간|날|요일|날짜)|시간\s?(언제|되실\s?때))/,
+  ],
+  ['wellbeing', /(몸은?\s?(좀\s?)?(괜찮|어때|어떠)|아프다(며|면서|더니)|아팠다(며|면서)|감기.{0,6}(괜찮|어때|걸렸|는\s?좀)|다쳤다(며|면서)|좀\s?나았|나아졌|컨디션\s?(은|좀|어때|괜찮))/],
   [
     'invite',
     /(같이|한잔|한\s?잔).{0,12}(할래|갈래|먹을래|볼래|하실래|가실래|드실래|보실래|하실|가실|드실|어때|어떠세요|어떠신가요|할까|갈까|먹을까)/,
@@ -167,12 +197,25 @@ const INTENT_PATTERNS: [Exclude<Intent, 'decline' | 'yesno' | 'followup'>, RegEx
   ['whatDoing', /((뭐|머|모)\s?해\s*[?？~!.ㅎㅋ]*$|뭐\s?하고\s?있|뭐\s?하는\s?중|뭐\s?하세요|뭐\s?하고\s?계)/],
   ['howDay', /((오늘|하루)\s?(하루\s?)?(어땠|어때|어떠셨|잘\s?보냈)|(오늘|주말에?|어제)\s?뭐\s?했)/],
   ['whatEat', /(뭐\s?(먹을래|먹고\s?싶|먹지|먹을까|드실래|드시고\s?싶))/],
+  ['contact', /(보고\s?연락|연락\s?(드렸|드려요|드립니다|했어요|했습니다)|문의\s?(드려|드립|드렸|하려고)|여쭤\s?보려고|여쭤\s?볼\s?게|궁금한\s?(게|점이)\s?있어)/],
   ['greeting', /^(안녕|안뇽|하이|ㅎㅇ|hi|hello|안녕하세요|좋은\s?아침)[\s!~.ㅎㅋ^]*$/i],
+  [
+    'recommend',
+    /((노래|곡|앨범|영화|드라마|예능|유튜브|영상|웹툰|책|게임|넷플).{0,12}(들어\s?봤|봤어|봤니|본\s?적|알아|아니|해\s?봤)|들어\s?봤어|본\s?적\s?있어)/,
+  ],
+  ['share', /((이거|이것|요거|얘|이\s?영상|이\s?짤)\s?(봐|봐봐|보셈|좀\s?봐).*|(웃기|웃김|웃겨|개웃|ㅋㅋㅋ).*(이거|영상|짤|봐)|(이거|영상|짤|봐).*(웃기|웃김|웃겨|개웃|ㅋㅋㅋ))/],
+  ['offer', /(제가|내가)\s?.{0,15}(할게|할께|해둘게|해\s?놓을게|맡을게|처리할게|마무리할게|보낼게|정리할게|챙길게|살게|쏠게|낼게|갈게요|해\s?드릴게)/],
   [
     'doing',
     /^(?!.*[?？]).*((하|보|먹|자|쉬|놀|씻|듣|읽|걷)는\s?중|중이야|중이에요|중임|중\s*[ㅋㅎ~!.]*$|(하|보|쉬|놀|듣|읽)고\s?있(어|음|어요|었어)\s*[ㅋㅎ~!.]*$)/,
   ],
 ]
+
+/** 자기 소식: 과거형으로 끝나는 말 ("머리 잘랐다", "제주도 다녀왔어", "새 폰 샀음") */
+const NEWS = /(었|았|였|했|됐|왔|갔|샀|봤|줬|랐|렸|났|겼|꿨)(어|다|음|지|네|어요|습니다)?[\s!~.ㅋㅎ^]*$|(했|샀|왔|갔|봤)\s?ㅋ+$/
+/** 공지·변경 안내는 소식이 아니다 ("모임 7시로 바뀌었어") */
+const NOTICE = /(바뀌|바꼈|변경|취소|연기|공지|안내|올렸|보냈|확인해|으로\s?(정해|됐|바))/
+const WH_WORD = /(뭐|뭘|언제|어디|왜|누구|어떻게|몇|어때|어떤)/
 
 function detectEmotion(texts: string[]): Emotion {
   for (const text of texts.slice(-2).reverse()) {
@@ -202,7 +245,7 @@ export function isUnclear(text: string): boolean {
 
 // 일정 조율 판단: 약속을 잡는 말(볼래, 시간 돼?, 3시 등)은 강하게, 날짜만 나온 경우(오늘, 내일, 회의)는 약하게 본다.
 const SCHEDULE_STRONG =
-  /(만나|보자|볼래|볼까|봐요|뵙|뵐|약속|몇\s?시|언제\s?(시간|돼|되|괜찮|가능|볼|만날)|시간\s?(괜찮|돼|되|있|나|가능)|\d{1,2}\s?시|\d{1,2}:\d{2}|스케줄)/g
+  /(만나|보자|볼래|볼까|봐요|뵙|뵐|약속|몇\s?시|언제\s?(시간|돼|되|괜찮|가능|볼|만날)|시간\s?(괜찮|돼|되|있|나|가능)|(가능한|편한|되는|비는)\s?(시간|날|요일)|면담|한\s?잔|갈래|먹을래|ㄱ\s*[?？]|\d{1,2}\s?시|\d{1,2}:\d{2}|스케줄)/g
 const SCHEDULE_WEAK =
   /(오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일|오전|오후|저녁|점심|아침|일정|미팅|회의)/g
 
@@ -316,6 +359,8 @@ export function extractFeatures(messages: ChatMessage[]) {
 
   const typeInfo = scoreTypes(turn.length ? turn : [focus], earlierTexts)
   const turnRecent = [...turn].reverse()
+  // 감정은 지금 답해야 하는 마지막 턴에서만 본다 (예전 메시지의 '고마워'에 다시 반응하지 않도록)
+  const emotion: Emotion = waiting ? 'none' : detectEmotion(turn.length ? turn : baseTexts)
 
   let intent: Intent | null = null
   if (waiting) intent = 'followup'
@@ -329,8 +374,14 @@ export function extractFeatures(messages: ChatMessage[]) {
         const hasWhen = matches(t, DAY).length > 0 || matches(t, TIME).length > 0
         // "시험 망함"처럼 이미 끝난 일은 응원(nervous)이 아니라 위로가 필요하다.
         const alreadyOver = /(망했|망함|망쳤|끝났|끝남|떨어졌|붙었|합격|봤어|봤다|봤음)/.test(t)
+        // 시각까지 정해서 물은 거면("7시 괜찮아?") 내 시간을 묻는 게 아니라 그 시간이 되는지 묻는 것이다.
+        const hasClockTime = matches(t, TIME).length > 0
         const hit = INTENT_PATTERNS.find(
-          ([name, re]) => re.test(t.trim()) && !(name === 'invite' && hasWhen) && !(name === 'nervous' && alreadyOver),
+          ([name, re]) =>
+            re.test(t.trim()) &&
+            !(name === 'invite' && hasWhen) &&
+            !(name === 'askWhen' && hasClockTime) &&
+            !(name === 'nervous' && alreadyOver),
         )
         if (hit) {
           intent = hit[0]
@@ -338,7 +389,13 @@ export function extractFeatures(messages: ChatMessage[]) {
         }
       }
     }
-    if (!intent && typeInfo.type === '질문' && !PATTERNS.questionWord.test(focus)) intent = 'yesno'
+    // "나 오늘 머리 잘랐다"처럼 감정 없이 자기 소식을 알려주면 공지("알려줘서 고마워")가 아니라 리액션이 필요하다.
+    if (!intent && emotion === 'none' && (typeInfo.type === '정보 전달' || typeInfo.type === '대화 이어가기')) {
+      const news = turnRecent.find((t) => !isQuestion(t) && NEWS.test(t.trim()) && !NOTICE.test(t))
+      if (news) intent = 'news'
+    }
+    // '혹시'는 예/아니오 질문에도 붙으므로("혹시 ○○님 맞으신가요?") 의문사로 보지 않는다.
+    if (!intent && typeInfo.type === '질문' && !WH_WORD.test(focus)) intent = 'yesno'
   }
   // 내가 물어본 것에 상대가 "응/좋아"로 답했다면 확인·동의 흐름
   const answeredMyQuestion = !!myPrev && isQuestion(myPrev) && turn.every((t) => !isQuestion(t))
@@ -365,8 +422,7 @@ export function extractFeatures(messages: ChatMessage[]) {
     questionMarkCount: (joined.match(/[?？]/g) ?? []).length,
     tildeCount: (joined.match(/~/g) ?? []).length,
     speech: speechLevel(baseTexts),
-    // 감정은 지금 답해야 하는 마지막 턴에서만 본다 (예전 메시지의 '고마워'에 다시 반응하지 않도록)
-    emotion: waiting ? ('none' as Emotion) : detectEmotion(turn.length ? turn : baseTexts),
+    emotion,
     unclear: isUnclear(focus),
     mySpeech: speechLevel(meTexts),
     lastSender,
@@ -375,7 +431,7 @@ export function extractFeatures(messages: ChatMessage[]) {
     hasRequest: matches(joined, PATTERNS.request).length > 0,
     hasQuestion: questionCount > 0,
     hasInfo: matches(joined, PATTERNS.info).length > 0 || baseTexts.some((t) => t.length > 25 && !isQuestion(t)),
-    entities: extractEntities(cleaned.map((m) => m.text)),
+    entities: { ...extractEntities(cleaned.map((m) => m.text)), action: detectAction(turn.join(' ')) } as Entities,
     messageType,
     turn,
     myPrev,
