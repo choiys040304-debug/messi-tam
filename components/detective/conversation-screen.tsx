@@ -1,6 +1,6 @@
 'use client'
 
-import { FileUp, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { FileUp, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Mascot } from './mascot'
 import { MessageBubble } from './message-bubble'
+import { PrivacyBadge } from './privacy-badge'
 import { ScreenHeading } from './screen-heading'
 
 export const MAX_MESSAGES = 100
@@ -182,6 +183,10 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                 취소
               </Button>
             </div>
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <ShieldCheck className="size-3.5" aria-hidden />
+              {'파일은 이 기기 안에서만 읽었고, 어디에도 전송되지 않았어요'}
+            </p>
           </div>
         )}
 
@@ -206,6 +211,10 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                   카톡 txt 불러오기
                 </Button>
               </div>
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <ShieldCheck className="size-3.5" aria-hidden />
+                {'불러온 파일은 이 기기 안에서만 읽어요'}
+              </p>
             </div>
           ) : (
             <ul className="flex flex-col gap-3">
@@ -223,6 +232,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
         </div>
 
         <div className="border-t border-border bg-card p-4 sm:p-5">
+          <PrivacyBadge detail="입력한 대화와 txt 파일은 서버로 전송되지 않아요" className="mb-3" />
           <div className="mb-3 flex items-center justify-between gap-2">
             <div role="radiogroup" aria-label="보낸 사람" className="inline-flex rounded-full bg-muted p-1">
               {(['them', 'me'] as const).map((s) => (

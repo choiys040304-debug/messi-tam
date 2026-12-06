@@ -7,6 +7,7 @@ import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Mascot } from './mascot'
+import { PrivacyBadge } from './privacy-badge'
 
 const FEATURES = [
   { icon: FileSearch, title: '관계별 맞춤 분석', text: '교수님부터 중고거래까지, 관계에 맞는 기준으로 살펴봐요.' },
@@ -44,7 +45,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             메시지 분석하기
             <ArrowRight className="size-5" aria-hidden />
           </Button>
-          <p className="mt-3 text-xs text-muted-foreground">{'회원가입 없이 바로 · 무료'}</p>
+          <PrivacyBadge variant="hero" className="mt-5" />
         </div>
 
         <div className="order-1 flex justify-center md:order-2">
