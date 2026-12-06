@@ -1,9 +1,10 @@
 'use client'
 
-import { FileUp, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { FileUp, Plus, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { lastOtherName, messagesForAnalysis, otherNames } from '@/lib/group-chat'
 import { parseKakaoExport } from '@/lib/kakao-import'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
@@ -23,14 +24,31 @@ interface Props {
   messages: ChatMessage[]
   onChange: (messages: ChatMessage[]) => void
   onChangeRelation: () => void
-  onAnalyze: (messages: ChatMessage[]) => void
+  /** 단톡방에서 답장할 사람 이름 */
+  target: string | null
+  onTargetChange: (target: string | null) => void
+  onAnalyze: (messages: ChatMessage[], target: string | null) => void
 }
 
-export function ConversationScreen({ relation, messages, onChange, onChangeRelation, onAnalyze }: Props) {
+interface PendingImport {
+  senders: string[]
+  entries: { sender: string; text: string }[]
+  /** 단톡방이면 '나'를 고른 뒤 답장할 사람을 한 번 더 고른다 */
+  meName?: string
+}
+
+export function ConversationScreen({ relation, messages, onChange, onChangeRelation, target, onTargetChange, onAnalyze }: Props) {
   const [sender, setSender] = useState<Sender>('them')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
-  const [pendingImport, setPendingImport] = useState<{ senders: string[]; entries: { sender: string; text: string }[] } | null>(null)
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
+
+  // 단톡방이면 상대가 여러 명이다. 답장할 사람이 없거나 목록에 없으면 마지막으로 말한 사람으로 둔다.
+  const names = otherNames(messages)
+  const group = names.length >= 2
+  const replyTarget = group ? (target && names.includes(target) ? target : lastOtherName(messages)) : null
+  /** 상대 메시지를 새로 만들 때 붙일 이름 */
+  const themName = replyTarget ?? (names.length === 1 ? names[0] : undefined)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const txtInputRef = useRef<HTMLInputElement>(null)
@@ -39,6 +57,18 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     const el = scrollRef.current
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [messages.length])
+
+  const newMessage = (s: Sender, text: string): ChatMessage =>
+    s === 'them' && themName ? { id: newId(), sender: s, text, name: themName } : { id: newId(), sender: s, text }
+
+  const toggleSender = (m: ChatMessage) =>
+    onChange(
+      messages.map((x): ChatMessage => {
+        if (x.id !== m.id) return x
+        if (x.sender === 'them') return { id: x.id, sender: 'me' as const, text: x.text }
+        return themName ? { ...x, sender: 'them' as const, name: themName } : { ...x, sender: 'them' as const }
+      }),
+    )
 
   const add = () => {
     const text = draft.trim()
@@ -51,7 +81,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
       setError(`메시지는 최대 ${MAX_MESSAGES}개까지 추가할 수 있어요.`)
       return
     }
-    onChange([...messages, { id: newId(), sender, text }])
+    onChange([...messages, newMessage(sender, text)])
     setDraft('')
     setError('')
     setSender((s) => (s === 'them' ? 'me' : 'them'))
@@ -89,24 +119,39 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
       return
     }
     const senders = Array.from(new Set(entries.map((e) => e.sender)))
-    if (senders.length !== 2) {
-      toast.error(`1:1 대화만 불러올 수 있어요. 참여자 ${senders.length}명이 발견됐어요.`)
+    if (senders.length < 2) {
+      toast.error('대화 상대를 찾지 못했어요. 두 명 이상이 나눈 대화를 불러와주세요.')
       return
     }
     setPendingImport({ senders, entries })
   }
 
-  const confirmImport = (meName: string) => {
+  /** 1단계: 이 중에서 '나' 고르기. 단톡방(3명 이상)이면 답장할 사람 고르기로 넘어간다. */
+  const chooseMe = (meName: string) => {
+    if (!pendingImport) return
+    const others = pendingImport.senders.filter((s) => s !== meName)
+    if (others.length === 1) {
+      confirmImport(meName, null)
+      return
+    }
+    setPendingImport({ ...pendingImport, meName })
+  }
+
+  const confirmImport = (meName: string, replyTo: string | null) => {
     if (!pendingImport) return
     if (messages.length && !window.confirm('기존에 입력한 대화는 지워지고 불러온 대화로 바뀌어요. 계속할까요?')) return
 
     const recent = pendingImport.entries.slice(-MAX_MESSAGES)
-    const imported: ChatMessage[] = recent.map((e) => ({
-      id: newId(),
-      sender: e.sender === meName ? 'me' : 'them',
-      text: e.text.slice(0, MAX_LENGTH),
-    }))
+    const imported = recent.map((e): ChatMessage =>
+      e.sender === meName
+        ? { id: newId(), sender: 'me', text: e.text.slice(0, MAX_LENGTH) }
+        : { id: newId(), sender: 'them', text: e.text.slice(0, MAX_LENGTH), name: e.sender },
+    )
     onChange(imported)
+    onTargetChange(replyTo)
+    if (replyTo && !imported.some((m) => m.name === replyTo)) {
+      toast(`최근 ${MAX_MESSAGES}개 메시지 안에는 ${replyTo}님의 메시지가 없어요. 답장할 사람을 다시 골라주세요.`)
+    }
     const lastSender = imported[imported.length - 1]?.sender
     if (lastSender) setSender(lastSender === 'them' ? 'me' : 'them')
     setPendingImport(null)
@@ -118,7 +163,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     let final = messages
     const pending = draft.trim()
     if (pending && messages.length < MAX_MESSAGES) {
-      final = [...messages, { id: newId(), sender, text: pending }]
+      final = [...messages, newMessage(sender, pending)]
       setDraft('')
     }
     if (!final.some((m) => m.text.trim())) {
@@ -126,8 +171,12 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
       inputRef.current?.focus()
       return
     }
+    if (replyTarget && !messagesForAnalysis(final, replyTarget).some((m) => m.sender === 'them')) {
+      setError(`${replyTarget}님이 보낸 메시지가 없어요. 답장할 사람을 다시 골라주세요.`)
+      return
+    }
     setError('')
-    onAnalyze(final)
+    onAnalyze(final, replyTarget)
   }
 
   return (
@@ -170,15 +219,30 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
 
         {pendingImport && (
           <div className="border-b border-border bg-secondary/40 px-5 py-3.5">
-            <p className="text-sm font-semibold">
-              {pendingImport.entries.length}개의 메시지를 찾았어요. 이 중에서 <b>나</b>는 누구인가요?
-            </p>
+            {pendingImport.meName ? (
+              <p className="text-sm font-semibold">
+                {`단톡방이에요(${pendingImport.senders.length}명). `}
+                <b>누구에게</b> 답장할지 골라주세요. 나와 그 사람이 나눈 대화만 분석해요.
+              </p>
+            ) : (
+              <p className="text-sm font-semibold">
+                {pendingImport.entries.length}개의 메시지를 찾았어요. 이 중에서 <b>나</b>는 누구인가요?
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {pendingImport.senders.map((name) => (
-                <Button key={name} size="sm" onClick={() => confirmImport(name)} className="press rounded-full px-4">
-                  {name}
-                </Button>
-              ))}
+              {pendingImport.meName
+                ? pendingImport.senders
+                    .filter((name) => name !== pendingImport.meName)
+                    .map((name) => (
+                      <Button key={name} size="sm" onClick={() => confirmImport(pendingImport.meName!, name)} className="press rounded-full px-4">
+                        {name}
+                      </Button>
+                    ))
+                : pendingImport.senders.map((name) => (
+                    <Button key={name} size="sm" onClick={() => chooseMe(name)} className="press rounded-full px-4">
+                      {name}
+                    </Button>
+                  ))}
               <Button variant="ghost" size="sm" onClick={() => setPendingImport(null)} className="press rounded-full px-3 text-muted-foreground">
                 취소
               </Button>
@@ -187,6 +251,37 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               <ShieldCheck className="size-3.5" aria-hidden />
               {'파일은 이 기기 안에서만 읽었고, 어디에도 전송되지 않았어요'}
             </p>
+          </div>
+        )}
+
+        {group && !pendingImport && (
+          <div className="border-b border-border bg-accent/60 px-5 py-3">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-accent-foreground">
+              <Users className="size-3.5 text-primary" aria-hidden />
+              {'답장할 사람 · 나와 이 사람의 대화만 분석해요'}
+            </p>
+            <div role="radiogroup" aria-label="답장할 사람" className="mt-2 flex flex-wrap gap-1.5">
+              {names.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="radio"
+                  aria-checked={replyTarget === name}
+                  onClick={() => {
+                    onTargetChange(name)
+                    setError('')
+                  }}
+                  className={cn(
+                    'press rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                    replyTarget === name
+                      ? 'border-primary bg-primary text-primary-foreground shadow-soft'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -223,8 +318,9 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                   key={m.id}
                   message={m}
                   onSave={(text) => update(m.id, { text })}
-                  onToggleSender={() => update(m.id, { sender: m.sender === 'them' ? 'me' : 'them' })}
+                  onToggleSender={() => toggleSender(m)}
                   onDelete={() => remove(m.id)}
+                  excluded={!!replyTarget && m.sender === 'them' && !!m.name && m.name !== replyTarget}
                 />
               ))}
             </ul>
@@ -251,7 +347,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {s === 'them' ? '상대방' : '나'}
+                  {s === 'them' ? (replyTarget ?? '상대방') : '나'}
                 </button>
               ))}
             </div>

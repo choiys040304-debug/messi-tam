@@ -1,7 +1,8 @@
 'use client'
 
-import { Home, RotateCcw } from 'lucide-react'
+import { Home, RotateCcw, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { isGroupChat } from '@/lib/group-chat'
 import type { AnalysisResult, ChatMessage } from '@/lib/types'
 import { CaseHeader } from './case-header'
 import { CluesCard } from './clues-card'
@@ -15,17 +16,34 @@ import { VerdictCard } from './verdict-card'
 interface Props {
   result: AnalysisResult
   messages: ChatMessage[]
+  /** 단톡방에서 답장할 사람 */
+  target?: string | null
   onReanalyze: () => void
   onHome: () => void
 }
 
-export function ResultScreen({ result, messages, onReanalyze, onHome }: Props) {
+export function ResultScreen({ result, messages, target, onReanalyze, onHome }: Props) {
   const isRomanceRelation = result.relation.id === 'romance'
   const shouldShowRomanceAnalysis = isRomanceRelation && result.romance !== undefined
+  const groupTarget = target && isGroupChat(messages) ? target : null
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <CaseHeader result={result} />
+
+      {groupTarget && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/20 bg-accent px-4 py-3 text-accent-foreground">
+          <p className="flex items-center gap-2 text-sm">
+            <Users className="size-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              단톡방에서 <b className="font-extrabold">{groupTarget}</b>님과 나눈 대화만 분석했어요
+            </span>
+          </p>
+          <Button variant="ghost" size="sm" onClick={onReanalyze} className="press text-xs text-primary">
+            다른 사람으로 분석
+          </Button>
+        </div>
+      )}
 
       {/* 사람들이 가장 먼저 찾는 건 답장이라 맨 위에 둔다 */}
       <ReplySection styles={result.replyStyles} note={result.replyNote} isRomance={shouldShowRomanceAnalysis} />

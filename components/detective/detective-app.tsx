@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { analyzeConversation } from '@/lib/analyzer'
+import { messagesForAnalysis } from '@/lib/group-chat'
 import { RELATIONS } from '@/lib/relations'
 import type { AnalysisResult, ChatMessage, SelectedRelation } from '@/lib/types'
 import { AppHeader, type Step } from './app-header'
@@ -18,6 +19,7 @@ const DRAFT_KEY = 'msgcase:draft'
 interface Draft {
   relation: SelectedRelation | null
   messages: ChatMessage[]
+  target?: string | null
 }
 
 /** 새로고침해도 입력한 대화가 남도록 이 탭에만(sessionStorage) 저장한다. 서버로는 보내지 않는다. */
@@ -43,6 +45,8 @@ export function DetectiveApp() {
   const [step, setStep] = useState<Step>('landing')
   const [relation, setRelation] = useState<SelectedRelation | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  /** 단톡방에서 답장할 사람 이름 */
+  const [target, setTarget] = useState<string | null>(null)
   const [result, setResult] = useState<AnalysisResult | null>(null)
 
   const [restored, setRestored] = useState(false)
@@ -61,6 +65,7 @@ export function DetectiveApp() {
       if (draft?.relation) {
         setRelation(draft.relation)
         setMessages(draft.messages ?? [])
+        setTarget(draft.target ?? null)
         initial = 'conversation'
       }
     }
@@ -70,8 +75,8 @@ export function DetectiveApp() {
   }, [])
 
   useEffect(() => {
-    if (restored) saveDraft({ relation, messages })
-  }, [restored, relation, messages])
+    if (restored) saveDraft({ relation, messages, target })
+  }, [restored, relation, messages, target])
 
   // 브라우저·휴대폰의 뒤로 가기로 이전 단계로 돌아간다 (사이트를 벗어나 입력이 사라지지 않도록)
   const stateRef = useRef({ relation, result })
@@ -103,21 +108,23 @@ export function DetectiveApp() {
   const reset = () => {
     setRelation(null)
     setMessages([])
+    setTarget(null)
     setResult(null)
     go('landing')
   }
 
-  const runAnalysis = async (finalMessages: ChatMessage[]) => {
+  const runAnalysis = async (finalMessages: ChatMessage[], finalTarget: string | null = null) => {
     if (!relation) {
       toast.error('관계를 먼저 선택해주세요.')
       go('relation')
       return
     }
     setMessages(finalMessages)
+    setTarget(finalTarget)
     go('analyzing')
     try {
       const [analysis] = await Promise.all([
-        analyzeConversation({ relation, messages: finalMessages }),
+        analyzeConversation({ relation, messages: messagesForAnalysis(finalMessages, finalTarget) }),
         new Promise((resolve) => setTimeout(resolve, MIN_ANALYZING_MS)),
       ])
       setResult(analysis)
@@ -156,13 +163,15 @@ export function DetectiveApp() {
               relation={relation}
               messages={messages}
               onChange={setMessages}
+              target={target}
+              onTargetChange={setTarget}
               onChangeRelation={() => go('relation')}
               onAnalyze={runAnalysis}
             />
           )}
           {step === 'analyzing' && <AnalyzingScreen />}
           {step === 'result' && result && (
-            <ResultScreen result={result} messages={messages} onReanalyze={() => go('conversation')} onHome={reset} />
+            <ResultScreen result={result} messages={messages} target={target} onReanalyze={() => go('conversation')} onHome={reset} />
           )}
         </div>
       </main>

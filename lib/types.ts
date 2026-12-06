@@ -4,6 +4,8 @@ export interface ChatMessage {
   id: string
   sender: Sender
   text: string
+  /** 단톡방에서 불러온 상대 메시지의 보낸 사람 이름 (1:1 대화나 직접 입력이면 없음) */
+  name?: string
 }
 
 export type RelationId =
