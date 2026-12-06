@@ -112,4 +112,13 @@ export interface AnalysisResult {
   romance?: RomanceAnalysis
   verdict: string
   highlights: { label: string; value: string }[]
+  /** 단톡방이면 상대마다 나와 주고받은 대화만으로 따로 분석한 결과. 추천 답장은 위의 전체 대화 결과를 쓴다. */
+  people?: PersonAnalysis[]
+}
+
+export interface PersonAnalysis {
+  name: string
+  /** 이 사람이 보낸 메시지 수 */
+  messageCount: number
+  result: AnalysisResult
 }

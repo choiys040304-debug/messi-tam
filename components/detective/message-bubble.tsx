@@ -10,8 +10,6 @@ interface Props {
   onSave: (text: string) => void
   onToggleSender: () => void
   onDelete: () => void
-  /** 단톡방에서 답장할 사람이 아니라 분석에서 빠지는 메시지 */
-  excluded?: boolean
 }
 
 function IconAction({ label, onClick, children, danger }: { label: string; onClick: () => void; children: React.ReactNode; danger?: boolean }) {
@@ -31,7 +29,7 @@ function IconAction({ label, onClick, children, danger }: { label: string; onCli
   )
 }
 
-export function MessageBubble({ message, onSave, onToggleSender, onDelete, excluded }: Props) {
+export function MessageBubble({ message, onSave, onToggleSender, onDelete }: Props) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(message.text)
   const mine = message.sender === 'me'
@@ -49,9 +47,8 @@ export function MessageBubble({ message, onSave, onToggleSender, onDelete, exclu
   }
 
   return (
-    <li className={cn('group flex animate-in fade-in slide-in-from-bottom-1 flex-col gap-1 duration-300', mine ? 'items-end' : 'items-start', excluded && 'opacity-50')}>
+    <li className={cn('group flex animate-in fade-in slide-in-from-bottom-1 flex-col gap-1 duration-300', mine ? 'items-end' : 'items-start')}>
       <span className="px-1 text-[11px] font-semibold text-muted-foreground">{mine ? '나' : (message.name ?? '상대방')}
-        {excluded && <span className="ml-1 font-medium">{'· 분석 제외'}</span>}
       </span>
 
       {editing ? (
