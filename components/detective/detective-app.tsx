@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { analyzeConversation } from '@/lib/analyzer'
 import { analyzeGroupPeople } from '@/lib/group-chat'
 import { RELATIONS } from '@/lib/relations'
-import type { AnalysisResult, ChatMessage, SelectedRelation } from '@/lib/types'
+import type { AnalysisResult, ChatMessage, SelectedRelation, SpeechPref } from '@/lib/types'
 import { AppHeader, type Step } from './app-header'
 import { LandingScreen } from './landing-screen'
 import { RelationScreen } from './relation-screen'
@@ -45,6 +45,8 @@ export function DetectiveApp() {
   const [relation, setRelation] = useState<SelectedRelation | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [result, setResult] = useState<AnalysisResult | null>(null)
+  /** 답장 말투 선택 (자동/존댓말/반말) */
+  const [speechPref, setSpeechPref] = useState<SpeechPref>('auto')
 
   const [restored, setRestored] = useState(false)
 
@@ -105,7 +107,24 @@ export function DetectiveApp() {
     setRelation(null)
     setMessages([])
     setResult(null)
+    setSpeechPref('auto')
     go('landing')
+  }
+
+  /** 답장 말투를 바꾸면 결과 화면에 머문 채 답장만 다시 만든다 (사건 번호·사람별 분석은 그대로) */
+  const changeSpeech = async (pref: SpeechPref) => {
+    if (!relation || !result) return
+    setSpeechPref(pref)
+    try {
+      const analysis = await analyzeConversation({ relation, messages, speechPref: pref })
+      setResult((prev) =>
+        prev
+          ? { ...prev, replyStyles: analysis.replyStyles, replyNote: analysis.replyNote, replySpeech: analysis.replySpeech }
+          : prev,
+      )
+    } catch {
+      toast.error('답장을 다시 만들지 못했어요. 다시 시도해주세요.')
+    }
   }
 
   const runAnalysis = async (finalMessages: ChatMessage[]) => {
@@ -118,7 +137,7 @@ export function DetectiveApp() {
     go('analyzing')
     try {
       const [analysis, people] = await Promise.all([
-        analyzeConversation({ relation, messages: finalMessages }),
+        analyzeConversation({ relation, messages: finalMessages, speechPref }),
         analyzeGroupPeople(relation, finalMessages),
         new Promise((resolve) => setTimeout(resolve, MIN_ANALYZING_MS)),
       ])
@@ -164,7 +183,13 @@ export function DetectiveApp() {
           )}
           {step === 'analyzing' && <AnalyzingScreen />}
           {step === 'result' && result && (
-            <ResultScreen result={result} messages={messages} onReanalyze={() => go('conversation')} onHome={reset} />
+            <ResultScreen
+              result={result}
+              messages={messages}
+              onReanalyze={() => go('conversation')}
+              onSpeechChange={changeSpeech}
+              onHome={reset}
+            />
           )}
         </div>
       </main>

@@ -10,7 +10,7 @@ import type {
   StatItem,
 } from '../types'
 import { countMatches, extractFeatures, isQuestion, matches, PATTERNS, type Features } from './features'
-import { buildReplyStyles, describeTone, type Tone } from './replies'
+import { buildReplyStyles, describeTone, replySpeechOf, type Tone } from './replies'
 
 const SPEECH_LABEL = { formal: '존댓말', casual: '반말', mixed: '존댓말·반말 혼용', none: '판단 어려움' } as const
 
@@ -515,7 +515,7 @@ function buildRomance(f: Features): RomanceAnalysis {
   }
 }
 
-export function ruleBasedAnalyze({ relation, messages }: AnalysisInput): AnalysisResult {
+export function ruleBasedAnalyze({ relation, messages, speechPref = 'auto' }: AnalysisInput): AnalysisResult {
   const f = extractFeatures(messages)
   const stats = buildStats(f)
   const { title, clues } = buildClues(relation.id, f)
@@ -528,6 +528,8 @@ export function ruleBasedAnalyze({ relation, messages }: AnalysisInput): Analysi
     emoji: f.emojis.length > 0,
     tilde: f.tildeCount > 0,
     short: f.avgLen > 0 && f.avgLen <= 6,
+    mySpeech: f.myLastSpeech,
+    pref: speechPref,
   }
 
   const highlights = [
@@ -560,6 +562,7 @@ export function ruleBasedAnalyze({ relation, messages }: AnalysisInput): Analysi
     report: buildReport(relation.id, f),
     replyStyles: f.unclear ? [] : buildReplyStyles(relation.id, f.messageType, f.entities, tone, f.intent),
     replyNote: f.unclear ? '' : describeTone(relation.id, tone),
+    replySpeech: f.unclear ? undefined : replySpeechOf(relation.id, tone),
     romance,
     verdict: buildVerdict(relation.id, f),
     highlights,

@@ -1,4 +1,4 @@
-import type { MessageType, RelationId, ReplyStyle } from '../types'
+import type { MessageType, RelationId, ReplySpeech, ReplyStyle, SpeechPref } from '../types'
 import type { Emotion, Entities, Intent } from './features'
 
 type Group = 'schedule' | 'request' | 'question' | 'info' | 'confirm' | 'talk'
@@ -566,16 +566,42 @@ export interface Tone {
   emoji: boolean
   tilde: boolean
   short: boolean
+  /** 내가 가장 최근에 쓴 말투 */
+  mySpeech?: 'formal' | 'casual' | 'none'
+  /** 사용자가 고른 답장 말투 */
+  pref?: SpeechPref
 }
 
 type Register = 'casual' | 'polite' | 'formal'
 
 const CASUAL_RELATIONS: RelationId[] = ['romance', 'friend', 'family']
+/** 반말 답장을 추천하지 않는 관계 */
+const POLITE_ONLY_RELATIONS: RelationId[] = ['boss', 'professor']
 
-function registerOf(relation: RelationId, speech: Tone['speech']): Register {
-  if (relation === 'boss' || relation === 'professor') return 'formal'
-  if (CASUAL_RELATIONS.includes(relation)) return speech === 'formal' ? 'polite' : 'casual'
+/**
+ * 답장 말투를 정한다.
+ * 1) 직장 상사·교수님은 항상 합쇼체
+ * 2) 사용자가 존댓말/반말을 골랐으면 그대로
+ * 3) 자동이면 내가 최근에 쓴 말투를 따라간다
+ * 4) 내 말투를 모르면 관계와 상대 말투로 정한다
+ */
+function registerOf(relation: RelationId, tone: Tone): Register {
+  if (POLITE_ONLY_RELATIONS.includes(relation)) return 'formal'
+  if (tone.pref === 'polite') return 'polite'
+  if (tone.pref === 'casual') return 'casual'
+  if (tone.mySpeech === 'casual') return 'casual'
+  if (tone.mySpeech === 'formal') return 'polite'
+  if (CASUAL_RELATIONS.includes(relation)) return tone.speech === 'formal' ? 'polite' : 'casual'
   return 'polite'
+}
+
+export function replySpeechOf(relation: RelationId, tone: Tone): ReplySpeech {
+  return {
+    pref: tone.pref ?? 'auto',
+    mine: tone.mySpeech ?? 'none',
+    used: registerOf(relation, tone) === 'casual' ? 'casual' : 'polite',
+    politeOnly: POLITE_ONLY_RELATIONS.includes(relation),
+  }
 }
 
 /* ───────────── 일상 메시지(의도)별 답장 ─────────────
@@ -1206,6 +1232,90 @@ function toPolite(text: string) {
   return out.replace(/[가-힣]+(?=\s*(?:[.!?~]|ㅋ|\p{Extended_Pictographic}|$))/gu, politeWord)
 }
 
+/* 존댓말(해요체·합쇼체) 템플릿을 반말로 바꾼다. 직장 동료·중고거래·처음 연락하는 사람에게 반말로 답하고 싶을 때 쓴다. */
+
+/** 높임 표현이 들어간 어휘. 긴 표현부터 바꾼다. */
+const CASUAL_PHRASES: [RegExp, string][] = [
+  [/말씀드리겠습니다|말씀드릴게요/g, '말해줄게'],
+  [/말씀 주세요|말씀해 주세요|말씀해주세요/g, '말해줘'],
+  [/말씀하세요/g, '말해'],
+  [/말씀하신/g, '말한'],
+  [/말씀하시는/g, '말하는'],
+  [/말씀/g, '말'],
+  [/연락드리겠습니다|연락드릴게요|연락드려요/g, '연락할게'],
+  [/해드리겠습니다|해드릴게요/g, '해줄게'],
+  [/해드려요/g, '해줘'],
+  [/드리겠습니다|드릴게요/g, '줄게'],
+  [/뵙겠습니다|뵐게요|봬요/g, '보자'],
+  [/감사합니다|감사해요|감사드려요/g, '고마워'],
+  [/죄송합니다|죄송해요/g, '미안해'],
+  [/주셔서/g, '줘서'],
+  [/편하신/g, '편한'],
+  [/계세요/g, '있어'],
+  [/오셔도/g, '와도'],
+  [/하셔도/g, '해도'],
+  [/보셔도/g, '봐도'],
+  [/하셨/g, '했'],
+  [/되셨/g, '됐'],
+  [/보셨/g, '봤'],
+  [/오셨/g, '왔'],
+  [/가셨/g, '갔'],
+  // 하시면→하면, 오시는→오는, 있으시면→있으면 ('다시' 같은 낱말은 건드리지 않도록 앞 글자를 한정한다)
+  [/(하|되|가|오|보|으)시(?=[면는고기니지])/g, '$1'],
+  [/잠시만요|잠깐만요/g, '잠깐만'],
+  [/(^|\s)저희/g, '$1우리'],
+  [/(^|\s)저도/g, '$1나도'],
+  [/(^|\s)저는/g, '$1나는'],
+  [/(^|\s)제가/g, '$1내가'],
+  [/(^|\s)저한테/g, '$1나한테'],
+  [/(^|\s)제 /g, '$1내 '],
+  [/^(넵넵|넵|네네|네)(?=[,!.\s~]|$)/, '응'],
+]
+
+/** 낱말 끝 어미. 위에서부터 처음 맞는 규칙 하나만 쓴다. */
+const CASUAL_ENDINGS: [RegExp, string][] = [
+  [/하세요$/, '해'],
+  [/주세요$/, '줘'],
+  [/보세요$/, '봐'],
+  [/마세요$/, '마'],
+  [/가세요$/, '가'],
+  [/오세요$/, '와'],
+  [/되세요$/, '돼'],
+  [/드세요$/, '먹어'],
+  [/있으세요$/, '있어'],
+  [/으세요$/, '아'],
+  [/합니다$/, '해'],
+  [/됩니다$/, '돼'],
+  [/입니다$/, '이야'],
+  [/좋습니다$/, '좋아'],
+  [/있습니다$/, '있어'],
+  [/없습니다$/, '없어'],
+  [/겠습니다$/, '겠어'],
+  [/([았었했])습니다$/, '$1어'],
+  [/거예요$/, '거야'],
+  [/이에요$/, '이야'],
+  [/예요$/, '야'],
+  [/에요$/, '야'],
+  [/군요$/, '구나'],
+  [/죠$/, '지'],
+  [/(.)요$/, '$1'],
+]
+
+/** '요'로 끝나지만 어미가 아닌 낱말 */
+const NOT_ENDING_YO = /(필|중|주|수|화|목|금|토|일|월)요$/
+
+function casualWord(word: string) {
+  if (NOT_ENDING_YO.test(word)) return word
+  const rule = CASUAL_ENDINGS.find(([p]) => p.test(word))
+  return rule ? word.replace(rule[0], rule[1]) : word
+}
+
+function toCasual(text: string) {
+  let out = text
+  for (const [p, r] of CASUAL_PHRASES) out = out.replace(p, r)
+  return out.replace(/[가-힣]+(?=\s*(?:[.,!?~]|ㅋ|ㅎ|\p{Extended_Pictographic}|$))/gu, casualWord)
+}
+
 function firstSentence(text: string) {
   return text.match(/^.*?[.!?~](?=\s|$)/)?.[0] ?? text
 }
@@ -1221,8 +1331,11 @@ function applyTone(
   tone: Tone,
   intent: Intent | null,
 ) {
-  const register = registerOf(relation, tone.speech)
-  let body = register === 'polite' && CASUAL_RELATIONS.includes(relation) ? toPolite(text) : text
+  const register = registerOf(relation, tone)
+  // 친구·연인·가족 템플릿은 반말, 그 밖의 관계 템플릿은 존댓말로 써 있어서 정한 말투와 다르면 바꾼다.
+  const casualTemplate = CASUAL_RELATIONS.includes(relation)
+  let body =
+    register === 'polite' && casualTemplate ? toPolite(text) : register === 'casual' && !casualTemplate ? toCasual(text) : text
   if (tone.short && register !== 'formal') body = firstSentence(body)
 
   // 의도별 답장은 말투·감정까지 맞춰 써 둔 완결된 문장이라 첫마디·웃음·이모지를 덧붙이거나 자르지 않는다.
@@ -1252,16 +1365,25 @@ const EMOTION_LABEL: Record<Exclude<Emotion, 'none'>, string> = {
 }
 
 export function describeTone(relation: RelationId, tone: Tone): string {
-  const register = registerOf(relation, tone.speech)
+  const register = registerOf(relation, tone)
+  const politeOnly = POLITE_ONLY_RELATIONS.includes(relation)
+  const word = register === 'casual' ? '반말' : '존댓말'
+  // 말투(존댓말/반말)를 무엇에 맞췄는지: 내가 고른 것 > 내가 쓰던 말투 > 상대 말투
+  let speechNote = ''
+  if (!politeOnly && tone.pref && tone.pref !== 'auto') speechNote = `고르신 ${word}로 답장을 바꿨어요.`
+  else if (!politeOnly && (tone.mySpeech === 'casual' || tone.mySpeech === 'formal')) speechNote = `내가 쓰던 ${word}에 맞췄어요.`
+  const theirPolite = !speechNote && register === 'polite' && CASUAL_RELATIONS.includes(relation)
+
   const parts = [
     tone.emotion !== 'none' ? EMOTION_LABEL[tone.emotion] : '',
-    register === 'polite' && CASUAL_RELATIONS.includes(relation) ? '존댓말' : '',
+    theirPolite ? '존댓말' : '',
     register !== 'formal' && tone.laugh ? '웃음 표현' : '',
     register !== 'formal' && tone.emoji ? '이모지' : '',
     register !== 'formal' && tone.tilde ? '물결(~)' : '',
     register !== 'formal' && tone.short ? '짧은 말투' : '',
   ].filter(Boolean)
-  return parts.length ? `상대방의 ${parts.join('·')}에 맞춰 답장을 다듬었어요.` : ''
+  const theirNote = parts.length ? `상대방의 ${parts.join('·')}에 맞춰 답장을 다듬었어요.` : ''
+  return [speechNote, theirNote].filter(Boolean).join(' ')
 }
 
 /**
@@ -1293,7 +1415,7 @@ export function buildReplyStyles(
   const group = groupOf(type)
   const styles = STYLES[relation]
   const flavors = flavorsFor(styles.map((st) => st.id))
-  const register = registerOf(relation, tone.speech)
+  const register = registerOf(relation, tone)
   // 관계와 상대 말투로 정한 말투(반말/해요체/합쇼체)에 맞는 의도별 답장. 그 말투용 답장이 없으면 유형별 템플릿을 쓴다.
   const intentSet =
     relation === 'family' && intent === 'yesno' && register === 'casual'

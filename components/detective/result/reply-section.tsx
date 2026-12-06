@@ -4,11 +4,61 @@ import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { copyText } from '@/lib/clipboard'
-import type { ReplyStyle } from '@/lib/types'
+import type { ReplySpeech, ReplyStyle, SpeechPref } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { SectionTitle } from './section-title'
 
-export function ReplySection({ styles, note, isRomance }: { styles: ReplyStyle[]; note?: string; isRomance: boolean }) {
+const MINE_LABEL: Record<ReplySpeech['mine'], string> = { casual: '반말', formal: '존댓말', none: '' }
+
+/** 답장 말투 고르기: 자동(내 말투 따라가기) / 존댓말 / 반말 */
+function SpeechPicker({ speech, onChange }: { speech: ReplySpeech; onChange: (pref: SpeechPref) => void }) {
+  const autoLabel = speech.mine !== 'none' ? `자동 · 내 말투(${MINE_LABEL[speech.mine]})` : '자동'
+  const options: { pref: SpeechPref; label: string; disabled?: boolean }[] = [
+    { pref: 'auto', label: autoLabel },
+    { pref: 'polite', label: '존댓말' },
+    { pref: 'casual', label: '반말', disabled: speech.politeOnly },
+  ]
+
+  return (
+    <div className="mt-4">
+      <div role="radiogroup" aria-label="답장 말투" className="inline-flex flex-wrap rounded-3xl bg-muted p-1">
+        {options.map((o) => (
+          <button
+            key={o.pref}
+            type="button"
+            role="radio"
+            aria-checked={speech.pref === o.pref}
+            disabled={o.disabled}
+            onClick={() => onChange(o.pref)}
+            className={cn(
+              'press rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              speech.pref === o.pref ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {speech.politeOnly && (
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{'직장 상사·교수님께는 존댓말 답장만 추천해요.'}</p>
+      )}
+    </div>
+  )
+}
+
+export function ReplySection({
+  styles,
+  note,
+  isRomance,
+  speech,
+  onSpeechChange,
+}: {
+  styles: ReplyStyle[]
+  note?: string
+  isRomance: boolean
+  speech?: ReplySpeech
+  onSpeechChange?: (pref: SpeechPref) => void
+}) {
   const [activeId, setActiveId] = useState(styles[0]?.id)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const active = styles.find((s) => s.id === activeId) ?? styles[0]
@@ -44,6 +94,8 @@ export function ReplySection({ styles, note, isRomance }: { styles: ReplyStyle[]
         title="이렇게 답해보세요"
         description={note || (isRomance ? '분위기에 맞는 스타일을 골라보세요.' : '관계에 어울리는 말투로 준비했어요.')}
       />
+
+      {speech && onSpeechChange && <SpeechPicker speech={speech} onChange={onSpeechChange} />}
 
       <div role="tablist" aria-label="답장 스타일" className="mt-4 flex gap-2 overflow-x-auto pb-1">
         {styles.map((s) => (

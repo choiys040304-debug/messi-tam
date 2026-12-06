@@ -86,9 +86,23 @@ export interface RomanceAnalysis {
   disclaimer: string
 }
 
+/** 답장 말투 선택. auto면 내가 최근에 쓴 말투를 따라가고, 모르면 관계·상대 말투로 정한다. */
+export type SpeechPref = 'auto' | 'polite' | 'casual'
+
 export interface AnalysisInput {
   relation: SelectedRelation
   messages: ChatMessage[]
+  speechPref?: SpeechPref
+}
+
+export interface ReplySpeech {
+  pref: SpeechPref
+  /** 내가 최근에 쓴 말투 */
+  mine: 'formal' | 'casual' | 'none'
+  /** 실제로 추천한 답장의 말투 */
+  used: 'polite' | 'casual'
+  /** 직장 상사·교수님처럼 반말을 고를 수 없는 관계 */
+  politeOnly: boolean
 }
 
 export interface AnalysisResult {
@@ -109,6 +123,8 @@ export interface AnalysisResult {
   replyStyles: ReplyStyle[]
   /** 상대 말투에 맞춰 답장을 어떻게 다듬었는지. 비어 있으면 기본 안내를 보여준다. */
   replyNote?: string
+  /** 답장 말투(존댓말/반말)를 어떻게 정했는지 */
+  replySpeech?: ReplySpeech
   romance?: RomanceAnalysis
   verdict: string
   highlights: { label: string; value: string }[]

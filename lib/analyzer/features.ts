@@ -58,7 +58,7 @@ export function isQuestion(text: string): boolean {
   return ending || (hasWord && /(야|어|아|지|요|임|음)$/.test(core))
 }
 
-function speechLevel(texts: string[]): 'formal' | 'casual' | 'mixed' | 'none' {
+export function speechLevel(texts: string[]): 'formal' | 'casual' | 'mixed' | 'none' {
   let formal = 0
   let casual = 0
   for (const t of texts) {
@@ -425,6 +425,8 @@ export function extractFeatures(messages: ChatMessage[]) {
     emotion,
     unclear: isUnclear(focus),
     mySpeech: speechLevel(meTexts),
+    /** 내가 가장 최근에 보낸, 말투를 알 수 있는 메시지의 말투 */
+    myLastSpeech: lastSpeech(meTexts),
     lastSender,
     endsWithQuestion: lastSender === 'them' && isQuestion(focus),
     maxConsecutive,
@@ -442,3 +444,12 @@ export function extractFeatures(messages: ChatMessage[]) {
 }
 
 export type Features = ReturnType<typeof extractFeatures>
+
+/** 가장 최근 메시지부터 거슬러 올라가며 말투(존댓말/반말)를 알 수 있는 첫 메시지의 말투 */
+export function lastSpeech(texts: string[]): 'formal' | 'casual' | 'none' {
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const level = speechLevel([texts[i]])
+    if (level === 'formal' || level === 'casual') return level
+  }
+  return 'none'
+}
