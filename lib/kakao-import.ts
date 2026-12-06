@@ -89,3 +89,33 @@ export function parseKakaoExport(raw: string): ParsedKakaoMessage[] {
 
   return result
 }
+
+/** 직접 적거나 복사한 "이름 : 내용" / "이름: 내용" 줄 */
+const NAME_LINE_RE = /^([^:\[\]\n]{1,20}?)\s*:\s+(.+)$/
+
+/**
+ * 붙여넣은 대화를 메시지로 나눈다.
+ * 1) 카톡에서 복사한 형식([이름] [오후 3:15] 내용)이나 내보내기 형식이면 그대로 읽고,
+ * 2) 아니면 "이름 : 내용" 줄을 읽는다. 이름 없는 줄은 앞 메시지에 이어붙인다.
+ * 두 명 이상이 나눈 대화로 보이지 않으면 빈 배열을 돌려준다 (그냥 글을 붙여넣은 경우).
+ */
+export function parseChatPaste(raw: string): ParsedKakaoMessage[] {
+  const twoOrMore = (list: ParsedKakaoMessage[]) => list.length >= 2 && new Set(list.map((e) => e.sender)).size >= 2
+
+  const exported = parseKakaoExport(raw)
+  if (twoOrMore(exported)) return exported
+
+  const result: ParsedKakaoMessage[] = []
+  for (const rawLine of raw.replace(/^﻿/, '').split(/\r\n|\r|\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const m = NAME_LINE_RE.exec(line)
+    // "오후 3:15" 같은 시간은 이름으로 보지 않는다
+    if (m && !/\d$/.test(m[1])) {
+      result.push({ sender: m[1].trim(), text: m[2].trim() })
+    } else if (result.length) {
+      result[result.length - 1].text += `\n${line}`
+    }
+  }
+  return twoOrMore(result) ? result : []
+}

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { lastOtherName, otherNames } from '@/lib/group-chat'
-import { parseKakaoExport } from '@/lib/kakao-import'
+import { parseChatPaste, parseKakaoExport } from '@/lib/kakao-import'
 import { EXAMPLE_CONVERSATIONS } from '@/lib/relations'
 import type { ChatMessage, Sender, SelectedRelation } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -128,11 +128,31 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
     setPendingImport({ senders, entries })
   }
 
-  const confirmImport = (meName: string) => {
-    if (!pendingImport) return
+  /**
+   * 카톡 대화를 복사해서 입력창에 붙여넣으면 메시지로 나눠서 불러온다.
+   * 대화 형식이 아니면(그냥 문장을 붙여넣으면) 평소처럼 입력창에 들어간다.
+   */
+  const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const raw = event.clipboardData.getData('text')
+    if (!raw.includes('\n')) return
+    const entries = parseChatPaste(raw)
+    if (!entries.length) return
+
+    event.preventDefault()
+    const senders = Array.from(new Set(entries.map((e) => e.sender)))
+    // 이름이 '나'인 사람이 있으면 묻지 않고 바로 불러온다
+    if (senders.includes('나')) {
+      confirmImport('나', { senders, entries })
+      return
+    }
+    setPendingImport({ senders, entries })
+  }
+
+  const confirmImport = (meName: string, source: PendingImport | null = pendingImport) => {
+    if (!source) return
     if (messages.length && !window.confirm('기존에 입력한 대화는 지워지고 불러온 대화로 바뀌어요. 계속할까요?')) return
 
-    const recent = pendingImport.entries.slice(-MAX_MESSAGES)
+    const recent = source.entries.slice(-MAX_MESSAGES)
     const imported = recent.map((e): ChatMessage =>
       e.sender === meName
         ? { id: newId(), sender: 'me', text: e.text.slice(0, MAX_LENGTH) }
@@ -219,7 +239,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
             </div>
             <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
               <ShieldCheck className="size-3.5" aria-hidden />
-              {'파일은 이 기기 안에서만 읽었고, 어디에도 전송되지 않았어요'}
+              {'대화는 이 기기 안에서만 읽었고, 어디에도 전송되지 않았어요'}
             </p>
           </div>
         )}
@@ -244,7 +264,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
               <Mascot className="size-20 bg-secondary opacity-90" />
               <p className="text-sm font-semibold">아직 입력된 메시지가 없어요</p>
-              <p className="text-xs text-muted-foreground">아래에서 보낸 사람을 고르고 메시지를 추가해보세요.</p>
+              <p className="text-xs text-muted-foreground">아래에서 메시지를 하나씩 추가하거나, 카톡 대화를 복사해서 입력창에 붙여넣어 보세요.</p>
               <div className="mt-1 flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={loadExample} className="press rounded-full px-3">
                   <Sparkles aria-hidden />
@@ -331,6 +351,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                 setDraft(e.target.value)
                 if (error) setError('')
               }}
+              onPaste={handlePaste}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                   e.preventDefault()
@@ -350,7 +371,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
             </Button>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 카톡 "대화 내보내기" txt를 불러오면 최근 100개까지 자동으로 채워져요'}
+            {'Enter로 추가 · Shift+Enter로 줄바꿈 · 카톡 대화를 복사해서 붙여넣거나 "대화 내보내기" txt를 불러오면 최근 100개까지 자동으로 채워져요'}
           </p>
         </div>
       </section>
