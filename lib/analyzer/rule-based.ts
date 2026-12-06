@@ -563,8 +563,18 @@ export function ruleBasedAnalyze({ relation, messages, speechPref = 'auto' }: An
     replyStyles: f.unclear ? [] : buildReplyStyles(relation.id, f.messageType, f.entities, tone, f.intent),
     replyNote: f.unclear ? '' : describeTone(relation.id, tone),
     replySpeech: f.unclear ? undefined : replySpeechOf(relation.id, tone),
+    replyVersions: f.unclear ? undefined : replyVersionsOf(relation.id, f, tone),
     romance,
     verdict: buildVerdict(relation.id, f),
     highlights,
+  }
+}
+
+/** 같은 답장의 반말·존댓말 버전. 직장 상사·교수님은 존댓말만 추천하므로 만들지 않는다. */
+function replyVersionsOf(relation: RelationId, f: Features, tone: Tone) {
+  if (replySpeechOf(relation, tone).politeOnly) return undefined
+  return {
+    casual: buildReplyStyles(relation, f.messageType, f.entities, { ...tone, pref: 'casual' }, f.intent),
+    polite: buildReplyStyles(relation, f.messageType, f.entities, { ...tone, pref: 'polite' }, f.intent),
   }
 }

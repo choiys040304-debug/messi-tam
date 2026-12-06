@@ -125,6 +125,8 @@ export interface AnalysisResult {
   replyNote?: string
   /** 답장 말투(존댓말/반말)를 어떻게 정했는지 */
   replySpeech?: ReplySpeech
+  /** 같은 답장의 반말·존댓말 버전 (직장 상사·교수님은 없음) */
+  replyVersions?: { casual: ReplyStyle[]; polite: ReplyStyle[] }
   romance?: RomanceAnalysis
   verdict: string
   highlights: { label: string; value: string }[]

@@ -3,7 +3,7 @@
 import { Home, RotateCcw, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import type { AnalysisResult, ChatMessage, PersonAnalysis, SpeechPref } from '@/lib/types'
+import type { AnalysisResult, ChatMessage, PersonAnalysis } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { CaseHeader } from './case-header'
 import { CluesCard } from './clues-card'
@@ -19,8 +19,6 @@ interface Props {
   result: AnalysisResult
   messages: ChatMessage[]
   onReanalyze: () => void
-  /** 답장 말투(자동/존댓말/반말)를 바꾸면 답장만 다시 만든다 */
-  onSpeechChange: (pref: SpeechPref) => void
   onHome: () => void
 }
 
@@ -89,7 +87,7 @@ function PeopleSection({ people }: { people: PersonAnalysis[] }) {
   )
 }
 
-export function ResultScreen({ result, messages, onReanalyze, onSpeechChange, onHome }: Props) {
+export function ResultScreen({ result, messages, onReanalyze, onHome }: Props) {
   const people = result.people?.length ? result.people : null
   const shouldShowRomanceAnalysis = !people && result.relation.id === 'romance' && result.romance !== undefined
 
@@ -113,7 +111,7 @@ export function ResultScreen({ result, messages, onReanalyze, onSpeechChange, on
         note={result.replyNote}
         isRomance={shouldShowRomanceAnalysis}
         speech={result.replySpeech}
-        onSpeechChange={onSpeechChange}
+        versions={result.replyVersions}
       />
 
       <SlangCard messages={messages} />
