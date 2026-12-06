@@ -1,6 +1,6 @@
 'use client'
 
-import { FileUp, Plus, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react'
+import { ClipboardPaste, FileUp, Plus, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -261,11 +261,28 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
           role="log"
         >
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <Mascot className="size-20 bg-secondary opacity-90" />
+            <div className="flex min-h-full flex-col items-center justify-center gap-3 text-center">
+              <Mascot className="size-14 bg-secondary opacity-90" />
               <p className="text-sm font-semibold">아직 입력된 메시지가 없어요</p>
-              <p className="text-xs text-muted-foreground">아래에서 메시지를 하나씩 추가하거나, 카톡 대화를 복사해서 입력창에 붙여넣어 보세요.</p>
-              <div className="mt-1 flex items-center gap-2">
+
+              {/* 붙여넣기는 눈에 안 보이는 기능이라 방법을 직접 보여준다 */}
+              <div className="w-full max-w-sm rounded-2xl border border-primary/20 bg-card p-3.5 text-left shadow-soft">
+                <p className="flex items-center gap-1.5 text-xs font-extrabold text-primary">
+                  <ClipboardPaste className="size-3.5" aria-hidden />
+                  {'카톡 대화를 그대로 붙여넣을 수 있어요'}
+                </p>
+                <ol className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  <li>{'① 카톡에서 메시지를 길게 눌러 여러 개 선택'}</li>
+                  <li>{'② 복사'}</li>
+                  <li>
+                    {'③ 아래 '}
+                    <b className="text-foreground">{'입력창에 붙여넣기'}</b>
+                    {' → 메시지가 하나씩 나눠져요'}
+                  </li>
+                </ol>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={loadExample} className="press rounded-full px-3">
                   <Sparkles aria-hidden />
                   예시 대화 불러오기
@@ -277,7 +294,7 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
               </div>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <ShieldCheck className="size-3.5" aria-hidden />
-                {'불러온 파일은 이 기기 안에서만 읽어요'}
+                {'붙여넣은 대화와 불러온 파일은 이 기기 안에서만 읽어요'}
               </p>
             </div>
           ) : (
@@ -358,7 +375,13 @@ export function ConversationScreen({ relation, messages, onChange, onChangeRelat
                   add()
                 }
               }}
-              placeholder={sender === 'them' ? '상대방이 보낸 메시지를 입력하세요' : '내가 보낸 메시지를 입력하세요'}
+              placeholder={
+                messages.length === 0
+                  ? '메시지를 입력하거나, 카톡 대화를 복사해서 붙여넣으세요'
+                  : sender === 'them'
+                    ? '상대방이 보낸 메시지를 입력하세요'
+                    : '내가 보낸 메시지를 입력하세요'
+              }
               className="field-sizing-content max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-ring/30"
             />
             <Button
